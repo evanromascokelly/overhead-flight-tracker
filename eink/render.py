@@ -11,7 +11,7 @@ blocked, airline_icao, airline_name, origin_name, destination_name,
 distance_km, bearing (from home, degrees) and heading (track, degrees).
 """
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, features
 
 from eink import HEIGHT, WIDTH, icons
 from eink import birthdays as bday
@@ -184,18 +184,27 @@ def _route(draw, x, baseline, flight, size, arrow_len, weight="black", measure=F
 NUMBERS_FAMILY = "inter"
 NUMBERS_FEATURES = ["tnum"]
 
+# Features need Pillow's libraqm layout engine; without it Pillow raises
+# KeyError, so they're skipped (Inter's default digits are proportional, but
+# the columns still line up on their right edges).
+HAS_RAQM = features.check_feature("raqm")
+
 
 def _numfont(size, weight):
     return font(size, weight, NUMBERS_FAMILY)
 
 
+def _nfeatures():
+    return NUMBERS_FEATURES if HAS_RAQM else None
+
+
 def _ntext(draw, xy, text, size, weight, anchor):
     draw.text(xy, text, font=_numfont(size, weight), fill=BLACK, anchor=anchor,
-              features=NUMBERS_FEATURES)
+              features=_nfeatures())
 
 
 def _nlen(draw, text, size, weight):
-    return draw.textlength(text, font=_numfont(size, weight), features=NUMBERS_FEATURES)
+    return draw.textlength(text, font=_numfont(size, weight), features=_nfeatures())
 
 
 def _distance_parts(flight, units):

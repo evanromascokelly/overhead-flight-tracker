@@ -38,6 +38,55 @@ def plane(draw, box, heading=0, fill=BLACK):
     draw.polygon(rotated, fill=fill)
 
 
+def _ellipse_points(cx, cy, rx, ry, n=20):
+    return [(cx + rx * math.cos(2 * math.pi * i / n), cy + ry * math.sin(2 * math.pi * i / n))
+            for i in range(n)]
+
+
+def _bar(x0, y0, x1, y1, half_width):
+    """Quadrilateral of the given half width along the line (x0, y0)-(x1, y1)."""
+    dx, dy = x1 - x0, y1 - y0
+    length = math.hypot(dx, dy) or 1
+    nx, ny = -dy / length * half_width, dx / length * half_width
+    return [(x0 + nx, y0 + ny), (x1 + nx, y1 + ny), (x1 - nx, y1 - ny), (x0 - nx, y0 - ny)]
+
+
+# Top-down helicopter pointing up, in a unit box: cabin, tail boom, tail
+# rotor and two crossed main-rotor blades.
+# Everything stays within 0.5 of the centre, so it fits the box at any heading.
+_ROTOR = 0.40  # blade half-length
+_HUB = (0.50, 0.40)
+_HELICOPTER = [
+    _ellipse_points(_HUB[0], _HUB[1] + 0.02, 0.11, 0.17),  # cabin
+    [(0.47, 0.54), (0.53, 0.54), (0.515, 0.93), (0.485, 0.93)],  # tail boom
+    _bar(0.42, 0.91, 0.58, 0.91, 0.028),  # tail rotor
+] + [
+    _bar(_HUB[0] - _ROTOR * math.cos(a), _HUB[1] - _ROTOR * math.sin(a),
+         _HUB[0] + _ROTOR * math.cos(a), _HUB[1] + _ROTOR * math.sin(a), 0.03)
+    for a in (math.radians(45), math.radians(135))  # main-rotor blades
+]
+
+
+def helicopter(draw, box, heading=0, fill=BLACK):
+    """Helicopter silhouette inside box (x0, y0, x1, y1), rotated to heading (deg)."""
+    x0, y0, x1, y1 = box
+    size = min(x1 - x0, y1 - y0)
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    angle = math.radians(heading)
+    cos_a, sin_a = math.cos(angle), math.sin(angle)
+    for shape in _HELICOPTER:
+        rotated = []
+        for x, y in shape:
+            dx, dy = (x - 0.5) * size, (y - 0.5) * size
+            rotated.append((cx + dx * cos_a - dy * sin_a, cy + dx * sin_a + dy * cos_a))
+        draw.polygon(rotated, fill=fill)
+
+
+def aircraft(draw, box, heading=0, rotorcraft=False, fill=BLACK):
+    """Plane or helicopter silhouette."""
+    (helicopter if rotorcraft else plane)(draw, box, heading, fill)
+
+
 def triangle_up(draw, cx, cy, size, fill=BLACK):
     h = size * 0.87
     draw.polygon(

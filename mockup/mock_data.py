@@ -8,7 +8,7 @@ import random
 
 POOL = [
     # callsign, number, airline ICAO, airline name, origin, destination,
-    # origin city, destination city, aircraft, registration
+    # origin city, destination city, aircraft, registration[, aircraft type code]
     ("ASA1074", "AS1074", "ASA", "Alaska Airlines", "SEA", "SFO", "Seattle", "San Francisco", "Boeing 737 MAX 9", "N926AK"),
     ("SKW132K", "DL3682", "DAL", "Delta Connection", "SEA", "YVR", "Seattle", "Vancouver", "Embraer E175", "N274SY"),
     ("JZA806", "AC8806", "ACA", "Air Canada Express", "YVR", "SEA", "Vancouver", "Seattle", "Bombardier CRJ900", "C-GJAZ"),
@@ -20,7 +20,8 @@ POOL = [
     ("KEN2", "M52", "KEN", "Kenmore Air", "LKE", "FRD", "Seattle", "Friday Harbor", "DHC-3T Otter", "N50KA"),
     ("RFS717", "RFS717", "RFS", "Rainier Flight Service", "PAE", "PWT", "Everett", "Bremerton", "Cessna 172S Skyhawk SP", "N46FF"),
     ("N8440X", "", "", "", "ESD", "", "Eastsound", "", "Cessna 172C Skyhawk", "N8440X"),
-    ("N1976B", "", "", "", "BFI", "", "Seattle", "", "Robinson R44 Raven II", "N1976B"),
+    ("N1976B", "", "", "", "BFI", "", "Seattle", "", "Robinson R44 Raven II", "N1976B", "R44"),
+    ("N135XM", "", "", "", "BFI", "", "Seattle", "", "Airbus Helicopters H135", "N135XM", "EC35"),  # medevac
     ("", "", "", "", "", "", "", "", "Gulfstream G500", ""),  # privacy-blocked
 ]
 
@@ -37,7 +38,7 @@ CONDITIONS = [
 
 def _new_flight(rng, entry):
     (callsign, number, icao, airline, origin, dest,
-     origin_name, dest_name, plane, registration) = entry
+     origin_name, dest_name, plane, registration, *code) = entry
     departing = origin == "SEA"
     return {
         "callsign": callsign,
@@ -52,6 +53,7 @@ def _new_flight(rng, entry):
         "origin_name": origin_name,
         "destination_name": dest_name,
         "plane": plane,
+        "aircraft_code": code[0] if code else "",
         "altitude": rng.randrange(1500, 9500, 25),
         "vertical_speed": rng.randrange(800, 2600, 64)
         if departing

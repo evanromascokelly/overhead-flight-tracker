@@ -323,6 +323,7 @@ class Overhead:
             "number": number,
             "registration": clean_field(ac.get("r")).upper(),
             "aircraft_code": clean_field(ac.get("t")).upper(),
+            "category": clean_field(ac.get("category")).upper(),  # ADS-B emitter; A7 = rotorcraft
             "airline_icao": icao,
             "airline_iata": iata,
             "airline_name": airline_name(icao),

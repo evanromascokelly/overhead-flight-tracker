@@ -29,6 +29,10 @@ LOGO_STYLE = _setting("LOGO_STYLE", "icon")  # airline marks: "icon" or "wordmar
 UNITS = _setting("UNITS", "imperial")  # "imperial" (ft, mi, °F) or "metric" (ft, km, °C)
 CLOCK_24H = _setting("CLOCK_24H", False)  # "18:12" instead of "6:12 PM"
 DATE_DAY_FIRST = _setting("DATE_DAY_FIRST", False)  # "16 December 2026"
+# Per-airline icon tweaks, merged over eink/icon_overrides.py's table, e.g.
+# {"CAL": {"threshold": 140}, "AAL": {"tile": True}, "QXE": {"alias": "ASA"}}
+ICON_OVERRIDES = _setting("ICON_OVERRIDES", {})
+ICON_RETRY_HOURS = _setting("ICON_RETRY_HOURS", 6)  # retry a failed icon download after this
 
 # --- birthdays (see eink/birthdays.py for the date formats) -------------------
 

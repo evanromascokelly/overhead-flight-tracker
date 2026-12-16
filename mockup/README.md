@@ -50,10 +50,14 @@ Airline marks (switch under "Flights layout"):
 
 - **Square icons** (default): tail/symbol marks fetched once per airline by
   `utilities/airline_icons.py` into `assets/logos/icons/` — Kiwi.com's 128 px
-  set if reachable, else Google Flights' 70 px set. No icon → a black tile
-  with the airline code. Override any icon with `assets/logos/<ICAO>-icon.png`.
+  set if it has the airline, else Google Flights' 70 px set (a failed
+  download is retried after 6 h). No icon → a black tile with the airline
+  code. Per-airline tweaks (threshold, outline, code tile) live in
+  `eink/icon_overrides.py`; override any icon with
+  `assets/logos/<ICAO>-icon.png`. Private helicopters (from the type code or
+  model) get a helicopter instead of a plane. See `assets/logos/README.md`.
 - **Wordmarks**: FR24's wide logos, cached in `assets/logos/fr24/`. Override
   with `assets/logos/<ICAO>.png`.
 
-Both caches are git-ignored (trademarked artwork, personal use). Logos are
-converted to pure black/white.
+Both caches and your own overrides are git-ignored (trademarked artwork,
+personal use). Logos are converted to pure black/white.

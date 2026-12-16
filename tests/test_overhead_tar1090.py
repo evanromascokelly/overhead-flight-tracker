@@ -126,6 +126,7 @@ def test_no_callsign(overhead):
     assert e["callsign"] == "" and e["number"] == ""
     assert e["private"] is True
     assert render._ident(e) == "N12345"
+    assert (e["aircraft_code"], e["category"]) == ("R44", "A7")  # a helicopter
 
 
 @pytest.mark.parametrize(

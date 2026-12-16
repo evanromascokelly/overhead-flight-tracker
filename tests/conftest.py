@@ -34,10 +34,10 @@ def _defaults(monkeypatch, tmp_path):
     monkeypatch.setattr(logos, "LOGO_DIRS", [str(tmp_path / "logos")])
     monkeypatch.setattr(logos, "ICON_DIRS", [str(tmp_path / "logos"), str(tmp_path / "icons")])
     logos.load_logo.cache_clear()
-    logos.load_icon.cache_clear()
+    logos.convert_icon.cache_clear()
     yield
     logos.load_logo.cache_clear()
-    logos.load_icon.cache_clear()
+    logos.convert_icon.cache_clear()
 
 
 @pytest.fixture(autouse=True)

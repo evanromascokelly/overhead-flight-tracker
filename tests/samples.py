@@ -62,7 +62,7 @@ LONG_NAMES = flight(
     plane="de Havilland Canada DHC-3T Vazar Turbine Otter Floatplane",
     altitude=9990, vertical_speed=2600, distance_km=15.95, bearing=315,
 )
-NO_DETAILS = {"callsign": "BAW49", "altitude": 3000}  # minimal LED-era keys only
+NO_DETAILS = {"callsign": "BAW49", "altitude": 3000}  # only the basic keys, no details
 
 
 

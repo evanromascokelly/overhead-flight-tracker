@@ -160,7 +160,7 @@ class Overhead:
         return code or _clean_field(fallback_code), city or name
 
     def _entry(self, flight, details):
-        """Build the flight dict shared by the LED and e-ink displays."""
+        """Build the flight dict the e-ink renderer reads."""
         blocked = _get(details, "identification", "callsign") == "Blocked"
 
         airline_icao = _clean_field(flight.airline_icao) or _clean_field(
@@ -188,14 +188,14 @@ class Overhead:
         lat, lon = self.home[0], self.home[1]
 
         return {
-            # Keys used by the LED matrix scenes
+            # The basics: type, route, climb, altitude, callsign
             "plane": plane,
             "origin": origin,
             "destination": destination,
             "vertical_speed": flight.vertical_speed,
             "altitude": flight.altitude,
             "callsign": callsign,
-            # Extra detail used by the e-ink layouts
+            # More detail for the layouts and icons
             "number": number,
             "registration": "" if blocked else _clean_field(flight.registration),
             "aircraft_code": _clean_field(flight.aircraft_code),

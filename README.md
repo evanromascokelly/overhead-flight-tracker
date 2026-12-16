@@ -111,7 +111,7 @@ sudo systemctl enable flight-tracker
   them, including FlightRadarAPI's `curl_cffi`, installs from a PyPI wheel:
   nothing is compiled on the Zero.
 - The GPIO stack (`spidev`, `gpiozero`, `lgpio`) comes from apt, which is
-  why the virtualenv uses `--system-site-packages`. No `RPi.GPIO`, no root.
+  why the virtualenv uses `--system-site-packages`. Nothing runs as root.
 - On the 32-bit OS PyPI has a `curl_cffi` wheel (armv7l) but none for
   Pillow, cffi or Brotli; pip then has to find them on piwheels or build
   them from source, which is slow (or fails) on a 512 MB Pi. Use 64-bit.

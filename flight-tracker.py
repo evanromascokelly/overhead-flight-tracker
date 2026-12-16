@@ -1,7 +1,4 @@
-"""Start the e-ink flight tracker (see eink/app.py; --help for options).
-
-The old LED-matrix animator in display/ and scenes/ is no longer used.
-"""
+"""Start the e-ink flight tracker (see eink/app.py; --help for options)."""
 
 from eink.app import main
 

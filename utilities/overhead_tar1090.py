@@ -293,7 +293,7 @@ class Overhead:
     # --- flight dicts -----------------------------------------------------------
 
     def _entry(self, ac, route):
-        """Build the flight dict shared by the LED and e-ink displays."""
+        """Build the flight dict the e-ink renderer reads."""
         callsign = clean_field(ac.get("flight")).upper()
         private = not callsign or is_private(callsign)
         icao = "" if private else airline_icao(callsign)
@@ -312,14 +312,14 @@ class Overhead:
         lat, lon = self.home[0], self.home[1]
 
         return {
-            # Keys used by the LED matrix scenes
+            # The basics: type, route, climb, altitude, callsign
             "plane": _tidy_type(clean_field(ac.get("desc"))),
             "origin": origin,
             "destination": destination,
             "vertical_speed": vertical_speed or 0,
             "altitude": _altitude(ac),
             "callsign": callsign,
-            # Extra detail used by the e-ink layouts
+            # More detail for the layouts and icons
             "number": number,
             "registration": clean_field(ac.get("r")).upper(),
             "aircraft_code": clean_field(ac.get("t")).upper(),

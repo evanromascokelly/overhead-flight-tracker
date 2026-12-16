@@ -1,4 +1,4 @@
-# Test dependencies (no hardware libraries): pip install -r requirements-dev.txt
-Pillow>=10
-FlightRadarAPI==1.5.1
+# Laptop / CI: the runtime packages plus pytest (no hardware libraries).
+#   pip install -r requirements-dev.txt
+-r requirements.txt
 pytest>=8

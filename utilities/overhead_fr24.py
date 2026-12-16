@@ -2,6 +2,7 @@ from FlightRadarAPI import FlightRadar24API
 
 from threading import Thread, Lock, Event
 from time import sleep
+import logging
 import os
 
 from utilities.airline_icons import ensure_icon
@@ -13,6 +14,8 @@ from utilities.flight_common import (  # noqa: F401 - re-exported
     ground_distance_km,
     slant_distance_km,
 )
+
+log = logging.getLogger(__name__)
 
 try:
     from config import MIN_ALTITUDE
@@ -235,6 +238,17 @@ class Overhead:
         with open(path, "wb") as f:
             f.write(result[0])
 
+    def _cache_artwork(self, entry):
+        """Fetch the airline's logo and icon. They're cosmetic, so a failure
+        (no network, read-only or full disk) is logged and the flight kept."""
+        try:
+            self._cache_logo(entry["airline_iata"], entry["airline_icao"])
+            ensure_icon(entry["airline_iata"], entry["airline_icao"])
+        except Exception:  # noqa: BLE001
+            log.warning(
+                "Couldn't cache artwork for %s", entry.get("airline_icao"), exc_info=True
+            )
+
     def _grab_data(self):
         data = []
 
@@ -263,13 +277,13 @@ class Overhead:
                     try:
                         details = self._api.get_flight_details(flight)
                         entry = self._entry(flight, details)
-                        data.append(entry)
-                        self._cache_logo(entry["airline_iata"], entry["airline_icao"])
-                        ensure_icon(entry["airline_iata"], entry["airline_icao"])
-                        break
-
                     except (KeyError, AttributeError, TypeError):
                         retries -= 1
+                        continue
+
+                    data.append(entry)
+                    self._cache_artwork(entry)
+                    break
 
             with self._lock:
                 self._data = data

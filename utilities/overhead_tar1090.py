@@ -18,6 +18,7 @@ A base URL like "http://your-receiver/tar1090" also works.
 """
 
 import json
+import logging
 import re
 import urllib.request
 from threading import Event, Lock, Thread
@@ -33,6 +34,8 @@ from utilities.flight_common import (
     in_zone,
     slant_distance_km,
 )
+
+log = logging.getLogger(__name__)
 
 ROUTE_API = "https://adsb.im/api/0/routeset"
 ROUTE_CACHE_TTL = 8 * 3600  # s to keep a route that was found
@@ -349,7 +352,14 @@ class Overhead:
             for ac in shown:
                 entry = self._entry(ac, routes.get(clean_field(ac.get("flight")).upper()))
                 data.append(entry)
-                ensure_icon(entry["airline_iata"], entry["airline_icao"])
+                # Icons are cosmetic: a failure to fetch or save one (no
+                # network, read-only or full disk) mustn't lose the flights.
+                try:
+                    ensure_icon(entry["airline_iata"], entry["airline_icao"])
+                except Exception:  # noqa: BLE001
+                    log.warning(
+                        "Couldn't cache icon for %s", entry["airline_icao"], exc_info=True
+                    )
 
             with self._lock:
                 self._data = data

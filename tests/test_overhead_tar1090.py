@@ -272,3 +272,15 @@ def test_background_grab(overhead):
     assert o.new_data
     assert o.data[0]["callsign"] == "ASA1074"
     assert not o.new_data
+
+
+def test_icon_failure_keeps_flights(overhead, monkeypatch):
+    """A read-only or full disk while saving an icon mustn't lose the flights."""
+    def broken(iata, icao):
+        raise PermissionError("read-only")
+
+    monkeypatch.setattr(tar1090, "ensure_icon", broken)
+    o, _ = overhead()
+    o.refresh()
+    assert o.error is None
+    assert o.data

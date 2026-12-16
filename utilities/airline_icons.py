@@ -20,6 +20,7 @@ Downloads happen in the flight-fetch thread, with short timeouts.
 
 import argparse
 import hashlib
+import http.client
 import io
 import json
 import os
@@ -69,7 +70,8 @@ def _download(url):
     try:
         with _opener.open(request, timeout=TIMEOUT) as response:
             data = response.read()
-    except (OSError, ValueError):
+    # HTTPException covers IncompleteRead and bad status lines, which aren't OSErrors.
+    except (OSError, ValueError, http.client.HTTPException):
         return None
     return data if data.startswith(PNG_MAGIC) else None
 

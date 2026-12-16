@@ -356,3 +356,21 @@ def test_helicopter_glyph_draws_inside_its_box():
     icons.helicopter(ImageDraw.Draw(image), (20, 20, 80, 80), heading=37)
     box = Image.eval(image, lambda p: 255 - p).getbbox()
     assert box and 18 <= box[0] and 18 <= box[1] and box[2] <= 82 and box[3] <= 82
+
+
+def test_download_survives_truncated_response(monkeypatch):
+    """IncompleteRead and friends are HTTPExceptions, not OSErrors."""
+    import http.client
+
+    class Truncated:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def read(self):
+            raise http.client.IncompleteRead(b"\x89PNG", 1000)
+
+    monkeypatch.setattr(airline_icons._opener, "open", lambda *a, **k: Truncated())
+    assert airline_icons._download("https://example.invalid/AS.png") is None

@@ -235,3 +235,16 @@ def test_background_grab(overhead):
     assert o.new_data
     assert [f["callsign"] for f in o.data] == ["ASA1074"]
     assert not o.new_data
+
+
+@pytest.mark.parametrize("error", [PermissionError("read-only"), TypeError("bad logo")])
+def test_artwork_failure_keeps_flight_once(overhead, monkeypatch, error):
+    """Icons are cosmetic: a failure caching one keeps the flight, exactly once."""
+    def broken(iata, icao):
+        raise error
+
+    monkeypatch.setattr(fr24, "ensure_icon", broken)
+    o = overhead(["airline"])
+    o.refresh()
+    assert o.error is None
+    assert len(o.data) == 1

@@ -570,12 +570,20 @@ def render_idle(now, weather=None, last_checked=None, birthdays=None):
         while size > 64 and draw.textlength(temp, font=font(size, "black")) > available:
             size -= 4
         temp_left = right - draw.textlength(temp, font=font(size, "black"))
+        # Still too wide at the smallest size (e.g. "104°" beside "12:58 PM"):
+        # shrink the icon to the space left rather than run into the clock.
+        icon_min_left = clock_right + 8
+        if temp_left - gap - icon_w < icon_min_left:
+            scale = max(0, temp_left - gap - icon_min_left) / icon_w
+            icon_w, icon_h = icon_w * scale, icon_h * scale
         icon_cy = 150 - size * 0.36  # middle of the digits' cap height
-        icons.weather(
-            draw,
-            (temp_left - gap - icon_w, icon_cy - icon_h / 2, temp_left - gap, icon_cy + icon_h / 2),
-            weather.get("condition", "cloudy"),
-        )
+        if icon_w >= 32:
+            icons.weather(
+                draw,
+                (temp_left - gap - icon_w, icon_cy - icon_h / 2,
+                 temp_left - gap, icon_cy + icon_h / 2),
+                weather.get("condition", "cloudy"),
+            )
         if temp:
             draw.text((right, 150), temp, font=font(size, "black"), fill=BLACK, anchor="rs")
         if weather.get("label"):

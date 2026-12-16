@@ -313,8 +313,7 @@ venv/bin/pip install -r requirements-dev.txt
 venv/bin/python -m pytest
 ```
 
-The tests need no network and no hardware. They run on GitHub Actions on
-every push (`.github/workflows/tests.yml`). `tests/test_config_example.py`
+The tests need no network and no hardware. `tests/test_config_example.py`
 checks that `config.example.py` lists exactly the settings in
 `eink/settings.py`.
 

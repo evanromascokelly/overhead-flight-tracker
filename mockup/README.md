@@ -1,0 +1,44 @@
+# E-ink display mockup
+
+A browser preview of the 800×480 black/white layouts for the Waveshare 7.5"
+e-Paper HAT. Frames are rendered by the `eink` package (the same code that
+will drive the real panel) from simulated flights or live FlightRadar24 data
+(fetched by `utilities/overhead_fr24.py`, the tracker's own data code).
+Weather is simulated for now.
+
+```
+python3 -m venv /tmp/mockup-env
+/tmp/mockup-env/bin/pip install -r mockup/requirements.txt
+/tmp/mockup-env/bin/python -m mockup.server      # from the repo root
+```
+
+Open http://localhost:8080.
+
+The live-data area, the home point (flights are sorted by distance from it)
+and the weather location name come from `ZONE_HOME`, `LOCATION_HOME` and
+`WEATHER_LOCATION` in your `config.py` when set, else generic Seattle
+defaults; `--home LAT,LON` overrides the home point. The home point is only
+used locally; FR24 only ever receives the bounding box of the chosen area.
+
+- **Flight data**: Simulated, or Live FR24 with a choice of area and maximum
+  altitude. A live fetch takes ~1 s per flight (details are rate-limited).
+- **Fetch now / every N s**: runs a data grab (simulated flights move,
+  arrive and leave).
+- **Simulated flights overhead**: pin the number of flights; 0 shows the
+  idle screen.
+- **Layout**: `list` (equal rows) or `hero` (nearest flight large).
+- **Refresh emulation**: a frame is pushed only when pixels change. Switching
+  between flights and idle, or every N partial refreshes, triggers a full
+  refresh (flicker); otherwise it's a partial refresh, outlined in pink.
+
+Airline marks (switch under "Flights layout"):
+
+- **Square icons** (default): tail/symbol marks fetched once per airline by
+  `utilities/airline_icons.py` into `assets/logos/icons/` — Kiwi.com's 128 px
+  set if reachable, else Google Flights' 70 px set. No icon → a black tile
+  with the airline code. Override any icon with `assets/logos/<ICAO>-icon.png`.
+- **Wordmarks**: FR24's wide logos, cached in `assets/logos/fr24/`. Override
+  with `assets/logos/<ICAO>.png`.
+
+Both caches are git-ignored (trademarked artwork, personal use). Logos are
+converted to pure black/white.

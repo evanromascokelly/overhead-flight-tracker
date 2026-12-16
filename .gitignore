@@ -142,3 +142,7 @@ dmypy.json
 
 # Cython debug symbols
 cython_debug/
+
+# Airline logos downloaded from FlightRadar24 (trademarked; not for the repo)
+assets/logos/fr24/
+assets/logos/icons/

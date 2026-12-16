@@ -27,9 +27,13 @@ used locally; FR24 only ever receives the bounding box of the chosen area.
 - **Simulated flights overhead**: pin the number of flights; 0 shows the
   idle screen.
 - **Layout**: `list` (equal rows) or `hero` (nearest flight large).
-- **Refresh emulation**: a frame is pushed only when pixels change. Switching
-  between flights and idle, or every N partial refreshes, triggers a full
-  refresh (flicker); otherwise it's a partial refresh, outlined in pink.
+- **Refresh emulation**: the real panel's policy (`eink/refresh.py`). A frame
+  is pushed only when pixels change. Startup, switching between flights and
+  idle, every N partial refreshes and once an hour trigger a full refresh
+  (flicker); otherwise it's a partial refresh of the changed box, snapped to
+  8 px columns and outlined in pink. "Fast refresh" uses the shorter flashing
+  refresh instead of a full one when the flights screen appears and for the
+  every-N refresh on it (startup and hourly stay full).
 
 Airline marks (switch under "Flights layout"):
 

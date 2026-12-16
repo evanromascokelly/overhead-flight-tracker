@@ -43,6 +43,7 @@
   .tag { display: inline-block; padding: 1px 7px; border-radius: 4px; font-size: 12px; }
   .tag.full { background: #e0457b; color: #fff; }
   .tag.partial { background: #3f8f5b; color: #fff; }
+  .tag.fast { background: #c77d1a; color: #fff; }
   .countdown { color: var(--muted); font-variant-numeric: tabular-nums; }
   .live-status { color: var(--muted); font-size: 12px; }
   .live-status.error { color: #ff8a8a; }
@@ -112,10 +113,14 @@
       <label><input type="checkbox" id="realistic"> Real full-refresh timing (4 s)</label>
     </div>
     <div class="row">
+      <label><input type="checkbox" id="fastFlights"> Fast refresh (1.5 s) instead of full on the flights screen</label>
+    </div>
+    <div class="row">
       <label><input type="checkbox" id="showBbox" checked> Outline partial-refresh area</label>
     </div>
     <div class="row">
       <button id="forceFull">Force full refresh</button>
+      <button id="forceFast">Force fast refresh</button>
     </div>
 
     <h2>View</h2>
@@ -158,9 +163,10 @@ async function loadImage(version) {
 }
 
 // Approximates the panel's full refresh: invert, black, white, new image.
-async function fullRefresh(src) {
+// The fast refresh is the same flash, shorter.
+async function fullRefresh(src, fast) {
   const frame = $("frame"), flash = $("flash");
-  const step = $("realistic").checked ? 1000 : 300;
+  const step = ($("realistic").checked ? 1000 : 300) * (fast ? 0.375 : 1);
   frame.classList.add("inverted");
   await sleep(step);
   flash.className = "flash black";
@@ -194,8 +200,8 @@ async function apply(s) {
   try {
     const version = s.version;
     const src = await loadImage(version);
-    if (s.refresh === "full" && shownVersion !== 0) {
-      await fullRefresh(src);
+    if ((s.refresh === "full" || s.refresh === "fast") && shownVersion !== 0) {
+      await fullRefresh(src, s.refresh === "fast");
     } else {
       $("frame").src = src;
       showBbox(s.bbox);
@@ -246,12 +252,16 @@ function renderPanel() {
   buttons($("layouts"), s.layouts.map((l) => [l, l]), s.layout,
     (layout) => api("/api/config", {layout}).then(apply));
 
+  const fe = $("fullEvery");
+  if (![...fe.options].some((o) => o.value === String(s.full_every))) fe.add(new Option(s.full_every));
+  fe.value = String(s.full_every);
+  $("fastFlights").checked = s.fast_flights;
   const tag = s.refresh ? `<span class="tag ${s.refresh}">${s.refresh}</span>` : "";
   $("stat").innerHTML = `
     <span>Screen</span><span>${s.mode}</span>
     <span>Last push</span><span>${tag}</span>
     <span>Partials since full</span><span>${s.partials_since_full} / ${s.full_every}</span>
-    <span>Pushes</span><span>${s.totals.full} full · ${s.totals.partial} partial</span>
+    <span>Pushes</span><span>${s.totals.full} full · ${s.totals.fast} fast · ${s.totals.partial} partial</span>
     <span>Last data fetch</span><span>${s.last_checked ?? "—"}</span>`;
   $("flights").textContent = s.flights.length
     ? s.flights.map((f) =>
@@ -268,6 +278,8 @@ $("bday").onkeydown = (e) => { if (e.key === "Enter") $("bdayShow").click(); };
 $("tick").onclick = () => { nextTick = Date.now() + $("interval").value * 1000; api("/api/tick", {}).then(apply); };
 $("fullEvery").onchange = (e) => api("/api/config", {full_every: +e.target.value}).then(apply);
 $("forceFull").onclick = () => api("/api/config", {force_full: true}).then(apply);
+$("forceFast").onclick = () => api("/api/config", {force_fast: true}).then(apply);
+$("fastFlights").onchange = (e) => api("/api/config", {fast_flights: e.target.checked}).then(apply);
 $("paper").onchange = (e) => $("screen").classList.toggle("paper", e.target.checked);
 $("zoom").onchange = (e) => $("screen").style.setProperty("--zoom", e.target.value);
 $("interval").onchange = () => { nextTick = Date.now() + $("interval").value * 1000; };

@@ -9,14 +9,14 @@ real panel would receive, rendered by the eink package from either simulated
 flights or live FlightRadar24 data (via utilities/overhead_fr24.py, the same
 code the tracker uses). Weather is always simulated for now.
 
-The server also emulates the planned refresh policy: a frame is only "pushed"
-when its pixels change; a push is a full refresh (with flicker) when switching
-between flights and idle or after FULL_EVERY partial refreshes, and a partial
-refresh otherwise.
+Frames go through the same refresh policy as the real panel
+(eink.refresh.RefreshPolicy) into an in-memory backend: a frame is only
+"pushed" when its pixels change; a push is a full refresh (with flicker) on
+startup, when switching between flights and idle, after N partial refreshes
+or hourly, and a partial refresh of the changed (8-px snapped) box otherwise.
 """
 
 import argparse
-import io
 import json
 import os
 import socket
@@ -24,10 +24,10 @@ import threading
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from PIL import ImageChops
-
 from eink import fonts, render
 from eink.birthdays import BirthdayBanner
+from eink.display import Display, MemoryBackend
+from eink.refresh import FAST, FULL
 from mockup.mock_data import Simulation
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -103,19 +103,12 @@ class Mockup:
         self.birthday_preview = []  # names to show regardless of date
         self.birthday_banner = BirthdayBanner()
         self.number_font = "inter_tnum"
-        self.full_every = 10
         self.tz_offset = timedelta(0)
         self.last_checked = None
 
-        self.version = 0
-        self.frame = None
-        self.png = b""
-        self.mode = None
-        self.refresh = None
-        self.bbox = None
-        self.partials = 0
-        self.totals = {"full": 0, "partial": 0}
-        self.force_full = False
+        self.screen = MemoryBackend()
+        self.display = Display(self.screen)
+        self.force = None  # FULL or FAST for the next frame
 
     def now(self):
         return datetime.now(timezone.utc).replace(tzinfo=None) + self.tz_offset
@@ -188,12 +181,16 @@ class Mockup:
             if self.source == "live":
                 self.tick()
         if "full_every" in cfg:
-            self.full_every = max(1, int(cfg["full_every"]))
+            self.display.policy.full_every = max(1, int(cfg["full_every"]))
+        if "fast_flights" in cfg:
+            self.display.policy.fast_flights = bool(cfg["fast_flights"])
         if "tz_offset_minutes" in cfg:
             self.tz_offset = timedelta(minutes=int(cfg["tz_offset_minutes"]))
             self.last_checked = self.now()
         if cfg.get("force_full"):
-            self.force_full = True
+            self.force = FULL
+        if cfg.get("force_fast"):
+            self.force = FAST
 
     # --- frames ---
 
@@ -217,49 +214,22 @@ class Mockup:
             birthdays=birthdays,
         )
         mode = "flights" if flights else "idle"
+        self.display.update(frame, mode, force=self.force)
+        self.force = None
 
-        bbox = None
-        if self.frame is not None:
-            bbox = ImageChops.difference(
-                self.frame.convert("L"), frame.convert("L")
-            ).getbbox()
-            if bbox is None and not self.force_full:
-                return
-
-        full = (
-            self.frame is None
-            or self.force_full
-            or mode != self.mode
-            or self.partials >= self.full_every
-        )
-        self.force_full = False
-
-        if full:
-            self.refresh = "full"
-            self.partials = 0
-            bbox = None
-        else:
-            self.refresh = "partial"
-            self.partials += 1
-        self.totals[self.refresh] += 1
-
-        buf = io.BytesIO()
-        frame.save(buf, format="PNG")
-        self.png = buf.getvalue()
-        self.frame = frame
-        self.mode = mode
-        self.bbox = bbox
-        self.version += 1
+    @property
+    def png(self):
+        return self.screen.png
 
     def state(self):
         self.update_frame()
         km_to = 0.621371 if self.units == "imperial" else 1
         unit = "mi" if self.units == "imperial" else "km"
         return {
-            "version": self.version,
-            "refresh": self.refresh,
-            "bbox": self.bbox,
-            "mode": self.mode,
+            "version": self.screen.version,
+            "refresh": self.screen.refresh,
+            "bbox": self.screen.bbox,
+            "mode": self.display.policy.mode,
             "layout": self.layout,
             "layouts": list(render.LAYOUTS),
             "units": self.units,
@@ -276,9 +246,10 @@ class Mockup:
             "live_error": self.live_error,
             "live_fetches": self.live_fetches,
             "count": self.sim.target_count,
-            "full_every": self.full_every,
-            "partials_since_full": self.partials,
-            "totals": self.totals,
+            "full_every": self.display.policy.full_every,
+            "fast_flights": self.display.policy.fast_flights,
+            "partials_since_full": self.display.policy.partials,
+            "totals": self.screen.totals,
             "last_checked": self.last_checked.strftime("%H:%M:%S")
             if self.last_checked
             else None,

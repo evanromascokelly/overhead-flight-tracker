@@ -114,7 +114,7 @@ class WeatherFeed:
 
 
 def default_weather_provider():
-    """utilities.weather.get_weather once that module exists, else None."""
+    """utilities.weather.get_weather (None if that module is missing)."""
     if importlib.util.find_spec("utilities.weather") is None:
         return None
     module = importlib.import_module("utilities.weather")
@@ -403,17 +403,14 @@ def main(argv=None):
 
     source = SimulatedSource() if args.simulate else make_source()
 
-    provider = default_weather_provider()
-    if provider is None and (args.dry_run or args.simulate):
-        # Stand-in weather until utilities/weather.py exists.
-        from mockup.mock_data import Simulation
-
-        sim = source.sim if isinstance(source, SimulatedSource) else Simulation(seed=1)
+    if args.simulate:
+        sim = source.sim
         provider = lambda: sim.weather(datetime.now(), settings.UNITS,  # noqa: E731
                                        settings.WEATHER_LOCATION)
         logger.info("weather: simulated")
-    elif provider is None:
-        logger.info("weather: none (no utilities/weather.py yet)")
+    else:
+        provider = default_weather_provider()
+        logger.info("weather: %s", settings.WEATHER_PROVIDER if provider else "none")
 
     app = App(Display(backend, RefreshPolicy()), source, WeatherFeed(provider))
 

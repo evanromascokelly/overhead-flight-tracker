@@ -58,3 +58,7 @@ TAR1090_URL = _setting("TAR1090_URL", None)  # set to use a local tar1090 instea
 
 WEATHER_LOCATION = _setting("WEATHER_LOCATION", "Seattle")  # name shown on the idle screen
 WEATHER_INTERVAL = _setting("WEATHER_INTERVAL", 900)  # seconds between weather fetches
+# Weather comes from LOCATION_HOME, rounded to 2 decimals (~1 km) before it's
+# sent to the provider. See utilities/weather.py.
+WEATHER_PROVIDER = _setting("WEATHER_PROVIDER", "open-meteo")  # or "openweather"
+OPENWEATHER_API_KEY = _setting("OPENWEATHER_API_KEY", None)  # for "openweather" (One Call 3.0)

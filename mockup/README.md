@@ -4,7 +4,7 @@ A browser preview of the 800×480 black/white layouts for the Waveshare 7.5"
 e-Paper HAT. Frames are rendered by the `eink` package (the same code that
 will drive the real panel) from simulated flights or live FlightRadar24 data
 (fetched by `utilities/overhead_fr24.py`, the tracker's own data code).
-Weather is simulated for now.
+Weather is simulated, or live from `utilities/weather.py`.
 
 ```
 python3 -m venv /tmp/mockup-env
@@ -17,11 +17,18 @@ Open http://localhost:8080.
 The live-data area, the home point (flights are sorted by distance from it)
 and the weather location name come from `ZONE_HOME`, `LOCATION_HOME` and
 `WEATHER_LOCATION` in your `config.py` when set, else generic Seattle
-defaults; `--home LAT,LON` overrides the home point. The home point is only
-used locally; FR24 only ever receives the bounding box of the chosen area.
+defaults; `--home LAT,LON` overrides the home point. FR24 only ever receives
+the bounding box of the chosen area; live weather sends the home point
+rounded to 2 decimal places (~1 km) to the weather provider.
 
 - **Flight data**: Simulated, or Live FR24 with a choice of area and maximum
   altitude. A live fetch takes ~1 s per flight (details are rate-limited).
+- **Weather**: Simulated, or Live weather from `WEATHER_PROVIDER`
+  (Open-Meteo by default) for the home point, in the units chosen under
+  View. Fetched every 15 min, on Refresh and when the units change. A
+  failed fetch shows its error in red and keeps the last good forecast;
+  "Weather shown" under Status lists exactly what's drawn, to compare with
+  the provider's own forecast.
 - **Fetch now / every N s**: runs a data grab (simulated flights move,
   arrive and leave).
 - **Simulated flights overhead**: pin the number of flights; 0 shows the

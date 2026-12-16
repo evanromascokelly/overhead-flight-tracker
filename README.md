@@ -201,16 +201,6 @@ LOADING_LED_ENABLED = True
 LOADING_LED_GPIO_PIN = 25
 ```
 
-### Rainfall chart
-If weather data is being pulled from my server (as opposed to using `OPENWEATHER_API_KEY`) then you can
-display a chart of rainfall by adding the following to your `config.py`:
-
-```
-RAINFALL_ENABLED = True
-```
-
-[![Example Weather Chart](https://raw.githubusercontent.com/ColinWaddell/FlightTracker/refs/heads/master/assets/weather.jpg)](https://raw.githubusercontent.com/ColinWaddell/FlightTracker/refs/heads/master/assets/weather.jpg)
-
 ### Using a local ADS-B receiver (tar1090)
 
 **EXPERIMENTAL 🧪**

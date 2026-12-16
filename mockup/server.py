@@ -7,7 +7,8 @@ Run from the repo root:
 then open http://localhost:8080. The page shows exactly the 1-bit frames the
 real panel would receive, rendered by the eink package from either simulated
 flights or live FlightRadar24 data (via utilities/overhead_fr24.py, the same
-code the tracker uses). Weather is always simulated for now.
+code the tracker uses). Weather is simulated, or live from the configured
+provider (utilities/weather.py) for the home point, rounded to ~1 km.
 
 Frames go through the same refresh policy as the real panel
 (eink.refresh.RefreshPolicy) into an in-memory backend: a frame is only
@@ -21,10 +22,11 @@ import json
 import os
 import socket
 import threading
+import time
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from eink import fonts, render
+from eink import fonts, render, settings
 from eink.birthdays import BirthdayBanner
 from eink.display import Display, MemoryBackend
 from eink.refresh import FAST, FULL
@@ -62,6 +64,7 @@ ZONES = {
     },
 }
 MAX_ALTITUDES = [10000, 20000, 50000]
+WEATHER_INTERVAL = 900  # s between live weather fetches
 DEFAULT_HOME = (47.6062, -122.3321)  # downtown Seattle; used locally only
 DEFAULT_LOCATION_NAME = "Seattle"
 
@@ -96,6 +99,14 @@ class Mockup:
         self.live_flights = []
         self.live_error = None
         self.live_fetches = 0
+
+        self.weather_source = "sim"
+        self.live_weather = None  # last good live weather, in weather_units
+        self.weather_units = None
+        self.weather_error = None
+        self.weather_fetched = None  # local time of the last good fetch
+        self.weather_busy = False
+        self.weather_next = 0.0  # time.monotonic() of the next live fetch
 
         self.layout = "list"
         self.units = "imperial"
@@ -147,6 +158,45 @@ class Mockup:
             self.live_fetches += 1
             self.last_checked = self.now()
 
+    def poll_weather(self, force=False):
+        """Start a live weather fetch in the background if one is due: every
+        WEATHER_INTERVAL s, when the units change, or when forced."""
+        if self.weather_source != "live" or self.weather_busy:
+            return
+        if not (force or time.monotonic() >= self.weather_next
+                or self.weather_units != self.units):
+            return
+        self.weather_busy = True
+        self.weather_next = time.monotonic() + WEATHER_INTERVAL
+        units = self.units
+        threading.Thread(target=self._fetch_weather, args=(units,), daemon=True).start()
+
+    def _fetch_weather(self, units):
+        from utilities import weather
+
+        try:
+            result = weather.fetch_weather(
+                self.home[0], self.home[1], units, DEFAULT_LOCATION_NAME,
+                provider=settings.WEATHER_PROVIDER, api_key=settings.OPENWEATHER_API_KEY,
+            )
+            error = None
+        except Exception as e:  # noqa: BLE001 - shown in the panel
+            result, error = None, f"{type(e).__name__}: {e}"
+        with self.lock:
+            self.weather_busy = False
+            self.weather_error = error
+            if error is None:
+                self.live_weather, self.weather_units = result, units
+                self.weather_fetched = self.now()
+            elif self.weather_units != units:
+                # Keep last good weather only if it's in the units on show.
+                self.live_weather, self.weather_units = None, units
+
+    def weather(self, now):
+        if self.weather_source == "sim":
+            return self.sim.weather(now, self.units, DEFAULT_LOCATION_NAME)
+        return self.live_weather if self.weather_units == self.units else None
+
     @property
     def flights(self):
         return self.live_flights if self.source == "live" else self.sim.flights
@@ -164,6 +214,10 @@ class Mockup:
             self.marks = cfg["marks"]
         if cfg.get("units") in ("metric", "imperial"):
             self.units = cfg["units"]
+        if cfg.get("weather_source") in ("sim", "live"):
+            self.weather_source = cfg["weather_source"]
+        if cfg.get("weather_refresh"):
+            self.poll_weather(force=True)
         if "count" in cfg:
             count = cfg["count"]
             self.sim.target_count = None if count in (None, "auto") else int(count)
@@ -197,6 +251,7 @@ class Mockup:
     def update_frame(self):
         """Render the current screen; 'push' it if any pixels changed."""
         self._collect_live()
+        self.poll_weather()
         now = self.now()
         flights = self.flights
         _, render.NUMBERS_FAMILY, render.NUMBERS_FEATURES = NUMBER_FONTS[self.number_font]
@@ -206,7 +261,7 @@ class Mockup:
         frame = render.render(
             flights,
             now,
-            self.sim.weather(now, self.units, DEFAULT_LOCATION_NAME),
+            self.weather(now),
             layout=self.layout,
             last_checked=self.last_checked,
             units=self.units,
@@ -216,6 +271,15 @@ class Mockup:
         mode = "flights" if flights else "idle"
         self.display.update(frame, mode, force=self.force)
         self.force = None
+
+    def _weather_summary(self):
+        w = self.weather(self.now())
+        if not w:
+            return None
+        hours = " ".join(f"{h['hour']}h {round(h['temp'])}° {h['condition']}"
+                         for h in w.get("hourly") or [])
+        return (f"{round(w['temp'])}° {w['condition']} \u201c{w['label']}\u201d · "
+                f"H {round(w['high'])}° L {round(w['low'])}° · {hours}")
 
     @property
     def png(self):
@@ -245,6 +309,14 @@ class Mockup:
             "live_busy": bool(self.overhead and self.overhead.processing),
             "live_error": self.live_error,
             "live_fetches": self.live_fetches,
+            "weather_source": self.weather_source,
+            "weather_provider": settings.WEATHER_PROVIDER,
+            "weather_busy": self.weather_busy,
+            "weather_error": self.weather_error,
+            "weather_fetched": self.weather_fetched.strftime("%H:%M:%S")
+            if self.weather_fetched
+            else None,
+            "weather_shown": self._weather_summary(),
             "count": self.sim.target_count,
             "full_every": self.display.policy.full_every,
             "fast_flights": self.display.policy.fast_flights,
@@ -343,7 +415,8 @@ def main():
     parser.add_argument("--port", type=int, default=8080)
     parser.add_argument(
         "--home", default=",".join(map(str, DEFAULT_HOME)),
-        help="LAT,LON used to sort flights by distance (never sent anywhere); "
+        help="LAT,LON used to sort flights by distance and, rounded to 2 decimals, "
+        "for live weather; "
         "defaults to LOCATION_HOME in config.py, else downtown Seattle",
     )
     args = parser.parse_args()

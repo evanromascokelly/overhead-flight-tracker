@@ -117,9 +117,22 @@ def _cloud(draw, x0, y0, w, h, stroke):
         (draw.ellipse if kind == "ellipse" else draw.rectangle)(box, fill=WHITE)
 
 
+def _moon(draw, cx, cy, r):
+    """Crescent moon: a disc with a white disc offset over its upper right."""
+    draw.ellipse((cx - r, cy - r, cx + r, cy + r), fill=BLACK)
+    draw.ellipse(
+        (cx - r + r * 0.55, cy - r - r * 0.2, cx + r + r * 0.55, cy + r - r * 0.2),
+        fill=WHITE,
+    )
+
+
+WEATHER_CONDITIONS = ("sun", "partly", "cloudy", "rain", "snow", "fog", "thunder",
+                      "night", "partly_night")
+
+
 def weather(draw, box, condition):
-    """Weather icon inside box. condition: sun, partly, cloudy, rain, snow,
-    fog, thunder, night."""
+    """Weather icon inside box. condition: one of WEATHER_CONDITIONS; "night"
+    and "partly_night" are "sun" and "partly" with a moon instead of the sun."""
     x0, y0, x1, y1 = box
     w, h = x1 - x0, y1 - y0
     stroke = max(2, round(min(w, h) / 22))
@@ -130,13 +143,7 @@ def weather(draw, box, condition):
         return
 
     if condition == "night":
-        r = min(w, h) * 0.38
-        cx, cy = x0 + w / 2, y0 + h / 2
-        draw.ellipse((cx - r, cy - r, cx + r, cy + r), fill=BLACK)
-        draw.ellipse(
-            (cx - r + r * 0.55, cy - r - r * 0.2, cx + r + r * 0.55, cy + r - r * 0.2),
-            fill=WHITE,
-        )
+        _moon(draw, x0 + w / 2, y0 + h / 2, min(w, h) * 0.38)
         return
 
     if condition == "fog":
@@ -149,9 +156,12 @@ def weather(draw, box, condition):
     cloud_h = h * 0.62 if condition in ("rain", "snow", "thunder") else h * 0.8
     cloud_y = y0 + (0 if cloud_h < h * 0.7 else h * 0.1)
 
-    if condition == "partly":
+    if condition in ("partly", "partly_night"):
         r = min(w, h) * 0.17
-        _sun(draw, x0 + w * 0.66, y0 + h * 0.32, r, stroke)
+        if condition == "partly":
+            _sun(draw, x0 + w * 0.66, y0 + h * 0.32, r, stroke)
+        else:
+            _moon(draw, x0 + w * 0.66, y0 + h * 0.30, r * 1.35)
         _cloud(draw, x0, y0 + h * 0.25, w * 0.78, h * 0.72, stroke)
         return
 

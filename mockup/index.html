@@ -71,6 +71,10 @@
       <div class="row live-status" id="liveStatus"></div>
     </div>
 
+    <h2>Weather</h2>
+    <div class="row" id="weatherSources"></div>
+    <div class="row live-status" id="weatherStatus"></div>
+
     <h2>Data updates</h2>
     <div class="row">
       <button class="primary" id="tick">Fetch now</button>
@@ -243,7 +247,26 @@ function renderPanel() {
   ls.classList.toggle("error", !!s.live_error);
   ls.textContent = s.live_error ? `Last fetch failed: ${s.live_error}`
     : s.live_busy ? "Fetching from FlightRadar24… (≈1 s per flight for details)"
-    : `${s.live_fetches} live fetch${s.live_fetches === 1 ? "" : "es"} · weather is still simulated`;
+    : `${s.live_fetches} live fetch${s.live_fetches === 1 ? "" : "es"}`;
+  buttons($("weatherSources"), [["sim", "Simulated"], ["live", `Live weather (${s.weather_provider})`]],
+    s.weather_source, (weather_source) => api("/api/config", {weather_source}).then(apply));
+  if (s.weather_source === "live") {
+    const r = document.createElement("button");
+    r.textContent = "Refresh";
+    r.disabled = s.weather_busy;
+    r.onclick = () => api("/api/config", {weather_refresh: true}).then(apply);
+    $("weatherSources").appendChild(r);
+  }
+  const ws = $("weatherStatus");
+  const live = s.weather_source === "live";
+  ws.classList.toggle("error", live && !!s.weather_error);
+  ws.textContent = !live ? "Simulated conditions; they change now and then on a data update."
+    : s.weather_busy ? "Fetching weather…"
+    : s.weather_error ? `Weather fetch failed: ${s.weather_error}` +
+        (s.weather_shown ? ` · showing the forecast from ${s.weather_fetched}` : " · no weather shown")
+    : s.weather_fetched ? `Fetched ${s.weather_fetched} (every 15 min)`
+    : "";
+
   $("flightsTitle").textContent = s.source === "live" ? "Live flights (nearest first)" : "Simulated flights";
 
   buttons($("counts"),
@@ -262,7 +285,8 @@ function renderPanel() {
     <span>Last push</span><span>${tag}</span>
     <span>Partials since full</span><span>${s.partials_since_full} / ${s.full_every}</span>
     <span>Pushes</span><span>${s.totals.full} full · ${s.totals.fast} fast · ${s.totals.partial} partial</span>
-    <span>Last data fetch</span><span>${s.last_checked ?? "—"}</span>`;
+    <span>Last data fetch</span><span>${s.last_checked ?? "—"}</span>
+    <span>Weather shown</span><span>${s.weather_shown ?? "none"}</span>`;
   $("flights").textContent = s.flights.length
     ? s.flights.map((f) =>
         `${f.id.padEnd(8)} ${f.route.padEnd(10)} ${String(f.altitude).padStart(5)} ft ` +

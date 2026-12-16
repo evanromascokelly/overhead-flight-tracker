@@ -1,14 +1,11 @@
 import urllib.request
-import datetime
 import time
 import json
-from math import ceil
 from functools import lru_cache
 from rgbmatrix import graphics
 from utilities.animator import Animator
 from setup import colours, fonts, frames
 from config import WEATHER_LOCATION
-import sys
 
 # Attempt to load config data
 try:
@@ -25,17 +22,6 @@ except (ModuleNotFoundError, NameError, ImportError):
     # If there's no config data
     TEMPERATURE_UNITS = "metric"
 
-try:
-    from config import RAINFALL_ENABLED
-
-except (ModuleNotFoundError, NameError, ImportError):
-    # If there's no config data
-    RAINFALL_ENABLED = False
-
-if RAINFALL_ENABLED and OPENWEATHER_API_KEY:
-    print("Rainfall display does not yet work with Open Weather", file=sys.stderr)
-    RAINFALL_ENABLED = False
-
 if TEMPERATURE_UNITS != "metric" and TEMPERATURE_UNITS != "imperial":
     TEMPERATURE_UNITS = "metric"
 
@@ -46,15 +32,6 @@ WEATHER_RETRIES = 3
 
 
 # Scene Setup
-RAINFALL_REFRESH_SECONDS = 300
-RAINFALL_HOURS = 24
-RAINFAILL_12HR_MARKERS = True
-RAINFALL_GRAPH_ORIGIN = (39, 15)
-RAINFALL_COLUMN_WIDTH = 1
-RAINFALL_GRAPH_HEIGHT = 8
-RAINFALL_MAX_VALUE = 3  # mm
-RAINFALL_OVERSPILL_FLASH_ENABLED = True
-
 TEMPERATURE_REFRESH_SECONDS = 60
 TEMPERATURE_FONT = fonts.extrasmall
 TEMPERATURE_FONT_HEIGHT = 5
@@ -119,39 +96,6 @@ def grab_current_temperature(location, units="metric"):
     return current_temp
 
 
-def grab_upcoming_rainfall_and_temperature(location, hours):
-    up_coming_rainfall_and_temperature = None
-
-    try:
-        weather = grab_weather(location, ttl_hash=get_ttl_hash())
-
-        # We want to parse the data to find the
-        # rainfall from now for <hours>
-        forecast_today = weather["forecast"][0]["hourly"]
-        forecast_tomorrow = weather["forecast"][1]["hourly"]
-        hourly_forecast = forecast_today + forecast_tomorrow
-
-        hourly_data = [
-            {
-                "precip_mm": hour["precip_mm"],
-                "temp_c": hour["temp_c"],
-                "hour": hour["hour"],
-            }
-            for hour in hourly_forecast
-        ]
-
-        now = datetime.datetime.now()
-        current_hour = now.hour
-        up_coming_rainfall_and_temperature = hourly_data[
-            current_hour : current_hour + hours
-        ]
-
-    except WeatherError:
-        grab_weather.cache_clear()
-
-    return up_coming_rainfall_and_temperature
-
-
 def grab_current_temperature_openweather(location, apikey, units):
     current_temp = None
     retries = WEATHER_RETRIES
@@ -185,7 +129,6 @@ def grab_current_temperature_openweather(location, apikey, units):
 class WeatherScene(object):
     def __init__(self):
         super().__init__()
-        self._last_upcoming_rain_and_temp = None
         self._last_temperature = None
         self._last_temperature_str = None
 
@@ -232,102 +175,6 @@ class WeatherScene(object):
         temp_colour = self.colour_gradient(min_temp_colour, max_temp_colour, ratio)
 
         return temp_colour
-
-    def draw_rainfall_and_temperature(
-        self, rainfall_and_temperature, graph_colour=None, flash_enabled=False
-    ):
-        columns = range(
-            0, RAINFALL_HOURS * RAINFALL_COLUMN_WIDTH, RAINFALL_COLUMN_WIDTH
-        )
-
-        i = 0
-
-        # Draw hours
-        for data, column_x in zip(rainfall_and_temperature, columns):
-            rain_height = int(
-                ceil(data["precip_mm"] * (RAINFALL_GRAPH_HEIGHT / RAINFALL_MAX_VALUE))
-            )
-
-            if rain_height > RAINFALL_GRAPH_HEIGHT:
-                # Any over-spill, flash some pixels
-                flash_height = rain_height - RAINFALL_GRAPH_HEIGHT
-
-                if flash_height > RAINFALL_GRAPH_HEIGHT:
-                    flash_height = (
-                        RAINFALL_GRAPH_HEIGHT + 1
-                    )  # +1 to also draw over x-axis
-
-                # Clip over-spill
-                rain_height = RAINFALL_GRAPH_HEIGHT
-            else:
-                flash_height = 0
-
-            if RAINFAILL_12HR_MARKERS:
-                hourly_marker = data["hour"] in (0, 12)
-            else:
-                hourly_marker = False
-
-            x1 = RAINFALL_GRAPH_ORIGIN[0] + column_x
-            x2 = x1 + RAINFALL_COLUMN_WIDTH
-            y1 = RAINFALL_GRAPH_ORIGIN[1] + (1 if hourly_marker else 0)
-            y2 = RAINFALL_GRAPH_ORIGIN[1] - rain_height
-
-            if graph_colour is None:
-                square_colour = self.temperature_to_colour(data["temp_c"])
-            else:
-                flash_height = 0
-                square_colour = graph_colour
-
-            self.draw_square(x1, y1, x2, y2, square_colour)
-
-            # Make any over-spill flash
-            if flash_height and flash_enabled:
-                x1 = RAINFALL_GRAPH_ORIGIN[0] + column_x
-                x2 = x1 + RAINFALL_COLUMN_WIDTH
-                y1 = RAINFALL_GRAPH_ORIGIN[1] - RAINFALL_GRAPH_HEIGHT
-                y2 = y1 + flash_height - 1
-
-                self.draw_square(x1, y1, x2, y2, colours.BLACK)
-
-    @Animator.KeyFrame.add(frames.PER_SECOND * 1)
-    def rainfall(self, count):
-
-        if not RAINFALL_ENABLED:
-            return
-
-        if len(self._data):
-            # Don't draw if there's plane data
-            # and force a redraw when this is visible
-            # again by clearing the previous drawn data
-            # forcing a complete redraw
-            self._last_upcoming_rain_and_temp = None
-
-            # Don't draw anything
-            return
-
-        if not (count % RAINFALL_REFRESH_SECONDS):
-            self.upcoming_rain_and_temp = grab_upcoming_rainfall_and_temperature(
-                WEATHER_LOCATION, RAINFALL_HOURS
-            )
-
-        # Test for drawing rainfall if data is available
-        if not self._last_upcoming_rain_and_temp == self.upcoming_rain_and_temp:
-            if self._last_upcoming_rain_and_temp is not None:
-                # Undraw previous graph
-                self.draw_rainfall_and_temperature(
-                    self._last_upcoming_rain_and_temp, colours.BLACK
-                )
-
-        if self.upcoming_rain_and_temp:
-            # Draw new graph
-            flash_enabled = (
-                True if RAINFALL_OVERSPILL_FLASH_ENABLED and (count % 2) else False
-            )
-
-            self.draw_rainfall_and_temperature(
-                self.upcoming_rain_and_temp, flash_enabled=flash_enabled
-            )
-            self._last_upcoming_rain_and_temp = self.upcoming_rain_and_temp.copy()
 
     @Animator.KeyFrame.add(frames.PER_SECOND * 1)
     def temperature(self, count):

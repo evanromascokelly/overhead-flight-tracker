@@ -38,11 +38,20 @@ rounded to 2 decimal places (~1 km) to the weather provider.
 - **Simulated flights overhead**: pin the number of flights; 0 shows the
   idle screen.
 - **Layout**: `list` (equal rows) or `hero` (nearest flight large).
+- **Screensaver**: pictures on the idle screen (`eink/screensaver.py`, see
+  `assets/screensaver/README.md`), off unless ticked (or
+  `SCREENSAVER_ENABLED` is set). Short weather/picture times (seconds) make
+  the cycle easy to watch; **Next picture** jumps ahead; Fill (crop) /
+  Whole picture and the bar's position preview `SCREENSAVER_FIT` and
+  `SCREENSAVER_BAR`. With no pictures in `SCREENSAVER_DIR`, three generated
+  demo pictures (`mockup/demo_pictures.py`) are used. Set 0 flights to see
+  the idle screen.
 - **Refresh emulation**: the real panel's policy (`eink/refresh.py`). A frame
-  is pushed only when pixels change. Startup, switching between flights and
-  idle, every N partial refreshes and once an hour trigger a full refresh
-  (flicker); otherwise it's a partial refresh of the changed box, snapped to
-  8 px columns and outlined in pink. "Fast refresh" uses the shorter flashing
+  is pushed only when pixels change. Startup, switching between flights,
+  idle and screensaver, each new screensaver picture, every N partial
+  refreshes and once an hour trigger a full refresh (flicker); otherwise
+  it's a partial refresh of the changed box, snapped to 8 px columns and
+  outlined in pink. "Fast refresh" uses the shorter flashing
   refresh instead of a full one when the flights screen appears and for the
   every-N refresh on it (startup and hourly stay full).
 

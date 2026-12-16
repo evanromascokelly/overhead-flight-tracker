@@ -92,10 +92,11 @@ class Display:
         self.backend = backend
         self.policy = policy or RefreshPolicy()
 
-    def update(self, image, mode, force=None):
+    def update(self, image, mode, force=None, scene=None):
         """Push `image` if the policy says so; returns the policy's Decision.
-        mode: "flights" or "idle". force: "full" or "fast" to push anyway."""
-        decision = self.policy.decide(image, mode, force=force)
+        mode: "flights", "idle" or "screensaver". force: "full" or "fast" to
+        push anyway. scene: see RefreshPolicy.decide()."""
+        decision = self.policy.decide(image, mode, force=force, scene=scene)
         if decision.push:
             try:
                 self.backend.show(image, decision.refresh, decision.bbox)

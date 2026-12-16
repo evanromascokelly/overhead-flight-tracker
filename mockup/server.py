@@ -22,15 +22,17 @@ import argparse
 import json
 import os
 import socket
+import tempfile
 import threading
 import time
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from eink import fonts, render, settings
+from eink import fonts, render, screensaver, settings
 from eink.birthdays import BirthdayBanner
 from eink.display import Display, MemoryBackend
 from eink.refresh import FAST, FULL
+from mockup import demo_pictures
 from mockup.mock_data import Simulation
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -124,8 +126,28 @@ class Mockup:
         self.display = Display(self.screen)
         self.force = None  # FULL or FAST for the next frame
 
+        # Screensaver: pictures from SCREENSAVER_DIR, or generated demo
+        # pictures when that folder has none. Short intervals for previewing.
+        self.screensaver_enabled = bool(settings.SCREENSAVER_ENABLED)
+        self.screensaver_bar = settings.SCREENSAVER_BAR
+        self.screensaver_fit = (settings.SCREENSAVER_FIT
+                                if settings.SCREENSAVER_FIT in screensaver.FITS else "cover")
+        self.screensaver = screensaver.Screensaver(
+            self._library(), idle_seconds=30, interval=30)
+
     def now(self):
         return datetime.now(timezone.utc).replace(tzinfo=None) + self.tz_offset
+
+    def _library(self):
+        directory = screensaver.resolve_dir(settings.SCREENSAVER_DIR)
+        library = screensaver.Library(directory, render.screensaver_size(),
+                                      self.screensaver_fit)
+        self.screensaver_demo = not library.names()
+        if self.screensaver_demo:
+            demo_dir = os.path.join(tempfile.gettempdir(), "flight-tracker-demo-pictures")
+            library = screensaver.Library(demo_pictures.write_demos(demo_dir),
+                                          render.screensaver_size(), self.screensaver_fit)
+        return library
 
     # --- data sources ---
 
@@ -264,6 +286,23 @@ class Mockup:
         if "tz_offset_minutes" in cfg:
             self.tz_offset = timedelta(minutes=int(cfg["tz_offset_minutes"]))
             self.last_checked = self.now()
+        if "screensaver" in cfg:
+            self.screensaver_enabled = bool(cfg["screensaver"])
+            self.screensaver.reset()
+        if "screensaver_idle" in cfg:
+            self.screensaver.idle_seconds = max(0, float(cfg["screensaver_idle"]))
+        if "screensaver_interval" in cfg:
+            self.screensaver.interval = max(1, float(cfg["screensaver_interval"]))
+        if cfg.get("screensaver_bar") in render.SCREENSAVER_BARS:
+            self.screensaver_bar = cfg["screensaver_bar"]
+        if cfg.get("screensaver_fit") in screensaver.FITS:
+            self.screensaver_fit = cfg["screensaver_fit"]
+            self.screensaver.library = self._library()
+            self.screensaver.reset()
+        if cfg.get("screensaver_next") and self.screensaver_enabled:
+            if self.screensaver.phase is None:
+                self.screensaver.picture(idle=True)  # not idle yet: start the cycle
+            self.screensaver.skip()
         if cfg.get("force_full"):
             self.force = FULL
         if cfg.get("force_fast"):
@@ -281,6 +320,9 @@ class Mockup:
         birthdays = self.birthday_banner.names(
             now, idle=not flights, today=self.birthday_preview or None
         )
+        picture = None
+        if self.screensaver_enabled:
+            picture = self.screensaver.picture(idle=not flights, banner=bool(birthdays))
         frame = render.render(
             flights,
             now,
@@ -290,9 +332,13 @@ class Mockup:
             units=self.units,
             marks=self.marks,
             birthdays=birthdays,
+            picture=picture.image if picture else None,
+            caption=picture.caption if picture else "",
+            bar=self.screensaver_bar,
         )
-        mode = "flights" if flights else "idle"
-        self.display.update(frame, mode, force=self.force)
+        mode = "flights" if flights else "screensaver" if picture else "idle"
+        self.display.update(frame, mode, force=self.force,
+                            scene=picture.name if picture else None)
         self.force = None
 
     def _weather_summary(self):
@@ -303,6 +349,26 @@ class Mockup:
                          for h in w.get("hourly") or [])
         return (f"{round(w['temp'])}° {w['condition']} \u201c{w['label']}\u201d · "
                 f"H {round(w['high'])}° L {round(w['low'])}° · {hours}")
+
+    def _screensaver_state(self):
+        saver = self.screensaver
+        remaining = None
+        if self.screensaver_enabled and saver.phase is not None:
+            length = saver.interval if saver.phase == screensaver.PICTURE else saver.idle_seconds
+            remaining = max(0, round(saver.started + length - time.monotonic()))
+        return {
+            "enabled": self.screensaver_enabled,
+            "idle": saver.idle_seconds,
+            "interval": saver.interval,
+            "bar": self.screensaver_bar,
+            "fit": self.screensaver_fit,
+            "phase": saver.phase if self.screensaver_enabled else None,
+            "remaining": remaining,
+            "showing": saver.current.caption if saver.current else None,
+            "pictures": len(saver.library.names()),
+            "demo": self.screensaver_demo,
+            "shown": saver.shown,
+        }
 
     @property
     def png(self):
@@ -346,6 +412,7 @@ class Mockup:
             "fast_flights": self.display.policy.fast_flights,
             "partials_since_full": self.display.policy.partials,
             "totals": self.screen.totals,
+            "screensaver": self._screensaver_state(),
             "last_checked": self.last_checked.strftime("%H:%M:%S")
             if self.last_checked
             else None,

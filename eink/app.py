@@ -15,6 +15,9 @@ Run from the repo root:
     python flight-tracker.py --dry-run            # PNGs in ./frames instead
     python flight-tracker.py --dry-run --simulate # ... with simulated flights
 
+With SCREENSAVER_ENABLED the idle screen alternates with pictures from
+SCREENSAVER_DIR (eink/screensaver.py); off by default.
+
 Settings come from config.py; see eink/settings.py for the list and defaults.
 """
 
@@ -27,7 +30,7 @@ import threading
 import time
 from datetime import datetime
 
-from eink import render, settings
+from eink import render, screensaver, settings
 from eink.birthdays import BirthdayBanner
 from eink.display import Display, make_backend
 from eink.refresh import RefreshPolicy
@@ -183,7 +186,8 @@ class App:
                  marks=settings.LOGO_STYLE, units=settings.UNITS,
                  fetch_interval=settings.FETCH_INTERVAL, stale_after=settings.STALE_AFTER,
                  startup_wait=STARTUP_WAIT, banner=None, clock=datetime.now,
-                 monotonic=time.monotonic, renderer=render.render):
+                 monotonic=time.monotonic, renderer=render.render, screensaver=None,
+                 screensaver_bar=settings.SCREENSAVER_BAR):
         self.display = display
         self.source = source
         self.weather = weather or WeatherFeed(None)
@@ -196,6 +200,9 @@ class App:
         self.clock = clock
         self.monotonic = monotonic
         self.renderer = renderer
+        self.screensaver = screensaver  # eink.screensaver.Screensaver, or None (off)
+        self.screensaver_bar = _check("SCREENSAVER_BAR", screensaver_bar,
+                                      render.SCREENSAVER_BARS, "bottom")
 
         start = monotonic()
         self.started = start
@@ -275,13 +282,18 @@ class App:
 
         stale = mono - self.last_success > self.stale_after
         flights = [] if stale else self.flights
-        mode = "flights" if flights else "idle"
         weather = self.weather.current
         birthdays = self.banner.names(now, idle=not flights)
         notice = DELAYED_NOTICE if stale else None
+        picture = None
+        if self.screensaver is not None:
+            picture = self.screensaver.picture(idle=not flights, banner=bool(birthdays))
+        mode = "flights" if flights else "screensaver" if picture else "idle"
+        scene = picture.name if picture else None
 
         inputs = (
             mode,
+            scene,
             flights,
             now.replace(second=0, microsecond=0),
             weather,
@@ -298,14 +310,17 @@ class App:
         t = time.perf_counter()
         frame = self.renderer(flights, now, weather, layout=self.layout,
                               last_checked=self.last_checked, units=self.units,
-                              marks=self.marks, birthdays=birthdays, notice=notice)
+                              marks=self.marks, birthdays=birthdays, notice=notice,
+                              picture=picture.image if picture else None,
+                              caption=picture.caption if picture else "",
+                              bar=self.screensaver_bar)
         render_time = time.perf_counter() - t
         self.renders += 1
         self.render_seconds += render_time
 
         t = time.perf_counter()
         try:
-            decision = self.display.update(frame, mode)
+            decision = self.display.update(frame, mode, scene=scene)
         except Exception:  # noqa: BLE001 - keep running; retry the frame later
             logger.exception("display update failed; retrying in %d s", RETRY_AFTER)
             self._inputs = None
@@ -319,7 +334,8 @@ class App:
             self.pushes[decision.refresh] = self.pushes.get(decision.refresh, 0) + 1
             logger.info("push %s (%s)%s %s: render %.2f s, push %.2f s",
                         decision.refresh, decision.reason,
-                        f" {decision.bbox}" if decision.bbox else "", mode,
+                        f" {decision.bbox}" if decision.bbox else "",
+                        f"screensaver {scene}" if scene else mode,
                         render_time, push_time)
         else:
             logger.debug("frame unchanged (render %.2f s)", render_time)
@@ -330,9 +346,11 @@ class App:
             return
         self._stats_at = mono
         avg = self.render_seconds / self.renders if self.renders else 0
-        logger.info("stats: %d fetches, %d failed, %d renders (avg %.2f s), pushes %s",
+        logger.info("stats: %d fetches, %d failed, %d renders (avg %.2f s), pushes %s%s",
                     self.fetches, self.failures, self.renders, avg,
-                    ", ".join(f"{k} {v}" for k, v in sorted(self.pushes.items())) or "none")
+                    ", ".join(f"{k} {v}" for k, v in sorted(self.pushes.items())) or "none",
+                    f", screensaver pictures {self.screensaver.shown}"
+                    if self.screensaver is not None else "")
 
     # --- running ---
 
@@ -411,7 +429,16 @@ def main(argv=None):
         provider = default_weather_provider()
         logger.info("weather: %s", settings.WEATHER_PROVIDER if provider else "none")
 
-    app = App(Display(backend, RefreshPolicy()), source, WeatherFeed(provider))
+    saver = screensaver.from_settings(settings, render.screensaver_size())
+    if saver is not None:
+        library = saver.library
+        logger.info("screensaver: %d picture%s in %s", len(library.names()),
+                    "" if len(library.names()) == 1 else "s", library.directory)
+        # Convert any new pictures now, so the first switch doesn't wait for it.
+        threading.Thread(target=library.warm, name="screensaver", daemon=True).start()
+
+    app = App(Display(backend, RefreshPolicy()), source, WeatherFeed(provider),
+              screensaver=saver)
 
     stop = threading.Event()
 

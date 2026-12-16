@@ -298,21 +298,26 @@ def _list_columns(draw, flights, units, compact, marks):
                            WIDTH - MARGIN, route_end + 16)
 
 
-def _header(draw, title, now, weather):
-    draw.rectangle((0, 0, WIDTH, HEADER_H - 1), fill=BLACK)
-    mid = HEADER_H / 2
-    draw.text((MARGIN, mid), title, font=font(22, "bold"), fill=WHITE, anchor="lm")
-
-    right = WIDTH - MARGIN
-    clock = _time(now)
-    clock_font = font(24, "bold")
-    draw.text((right, mid), clock, font=clock_font, fill=WHITE, anchor="rm")
-    right -= draw.textlength(clock, font=clock_font) + 28
-
+def _header(draw, title, now, weather, top=0):
+    """Black bar with a title (left) and temperature + clock (right), from
+    y=top. The flights screens draw it at the top, the screensaver at the
+    bottom."""
+    draw.rectangle((0, top, WIDTH, top + HEADER_H - 1), fill=BLACK)
+    mid = top + HEADER_H / 2
+    clock, clock_font = _time(now), font(24, "bold")
+    temp, temp_font = "", font(22, "semibold")
     if weather and weather.get("temp") is not None:
         temp = f"{round(weather['temp'])}°"
-        temp_font = font(22, "semibold")
-        draw.text((right, mid), temp, font=temp_font, fill=WHITE, anchor="rm")
+    clock_x = WIDTH - MARGIN
+    temp_x = clock_x - draw.textlength(clock, font=clock_font) - 28
+    title_right = temp_x - (draw.textlength(temp, font=temp_font) + 28 if temp else 0)
+
+    title_font = font(22, "bold")
+    draw.text((MARGIN, mid), _fit(draw, title, title_font, title_right - MARGIN),
+              font=title_font, fill=WHITE, anchor="lm")
+    draw.text((clock_x, mid), clock, font=clock_font, fill=WHITE, anchor="rm")
+    if temp:
+        draw.text((temp_x, mid), temp, font=temp_font, fill=WHITE, anchor="rm")
 
 
 def _flight_count_title(n):
@@ -620,11 +625,39 @@ def render_idle(now, weather=None, last_checked=None, birthdays=None, notice=Non
     return _to_1bit(image)
 
 
+# --- screensaver: a picture with a clock bar ---------------------------------
+
+SCREENSAVER_BARS = ("bottom", "top")
+
+
+def screensaver_size():
+    """(width, height) of the picture area above/below the bar."""
+    return (WIDTH, HEIGHT - HEADER_H)
+
+
+def render_screensaver(picture, now, weather=None, caption="", bar="bottom"):
+    """A screensaver picture (already 1-bit and screensaver_size(), see
+    eink/screensaver.py) with a slim black bar showing the caption, the
+    temperature and the clock, at the bottom (or top) of the screen."""
+    image, draw = _canvas()
+    bar_top = 0 if bar == "top" else HEIGHT - HEADER_H
+    picture_top = HEADER_H if bar == "top" else 0
+    if picture is not None:
+        image.paste(picture.convert("L"), (0, picture_top))
+    _header(draw, caption or "", now, weather, top=bar_top)
+    return _to_1bit(image)
+
+
 def render(flights, now, weather=None, layout="list", last_checked=None,
-           units="metric", marks="icon", birthdays=None, notice=None):
+           units="metric", marks="icon", birthdays=None, notice=None,
+           picture=None, caption="", bar="bottom"):
     """Pick the screen for the current state. marks: 'icon' or 'wordmark'.
     birthdays: names to celebrate on the idle screen (None = from config).
-    notice: footer note for the idle screen (e.g. "Flight data delayed")."""
+    notice: footer note for the idle screen (e.g. "Flight data delayed").
+    picture: a screensaver picture to show instead of the idle screen, with
+    `caption` in its bar (the notice, if any, replaces the caption)."""
     if flights:
         return LAYOUTS[layout](flights, now, weather, units=units, marks=marks)
+    if picture is not None:
+        return render_screensaver(picture, now, weather, notice or caption, bar)
     return render_idle(now, weather, last_checked, birthdays, notice)

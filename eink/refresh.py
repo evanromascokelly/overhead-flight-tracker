@@ -5,9 +5,10 @@ push it and with which refresh:
 
 - "none"    the pixels didn't change: leave the panel alone
 - "full"    the slow (~4 s) flashing refresh that clears ghosting. Used on
-            startup, when switching between the flights and idle screens,
-            after FULL_REFRESH_EVERY partial refreshes, and at least every
-            FULL_REFRESH_INTERVAL seconds while running
+            startup, when switching between screens (flights, idle,
+            screensaver), when the screensaver shows a new picture (a new
+            "scene"), after FULL_REFRESH_EVERY partial refreshes, and at least
+            every FULL_REFRESH_INTERVAL seconds while running
 - "fast"    the shorter (~1.5 s) flashing refresh. With FAST_REFRESH_FLIGHTS,
             used instead of "full" for the switch to the flights screen and
             for the periodic counter-triggered refresh on it (startup and
@@ -51,7 +52,8 @@ def snap_bbox(bbox, width=WIDTH, height=HEIGHT):
 class Decision:
     refresh: str  # NONE, FULL, FAST or PARTIAL
     bbox: tuple = None  # region to send for PARTIAL (8-px snapped), else None
-    reason: str = ""  # why: "startup", "mode", "count", "interval", "forced", "changed", "unchanged"
+    reason: str = ""  # why: "startup", "mode", "scene", "count", "interval", "forced",
+    #                   "changed", "unchanged"
 
     @property
     def push(self):
@@ -87,15 +89,19 @@ class RefreshPolicy:
         """Forget the panel's contents: the next frame gets a full refresh."""
         self.frame = None
         self.mode = None
+        self.scene = None
         self.partials = 0  # partial refreshes since the last full/fast one
         self.last_full = None  # clock() of the last full refresh
 
-    def decide(self, image, mode, force=None):
+    def decide(self, image, mode, force=None, scene=None):
         """Decide how to show `image`.
 
-        mode:  what the screen shows, e.g. "flights" or "idle"; any change
-               triggers a full (or fast) refresh.
+        mode:  what the screen shows, e.g. "flights", "idle" or
+               "screensaver"; any change triggers a full (or fast) refresh.
         force: FULL or FAST to push that refresh even if nothing changed.
+        scene: optional identity of the content within a mode (the
+               screensaver's picture): a change is a full refresh, while
+               changes within one scene (its clock) stay partial.
         """
         now = self.clock()
         if force not in (None, FULL, FAST):
@@ -120,6 +126,8 @@ class RefreshPolicy:
             return Decision(NONE, reason="unchanged")
         elif mode != self.mode:
             refresh, reason = FULL, "mode"
+        elif scene != self.scene:
+            refresh, reason = FULL, "scene"
         elif self.partials >= self.full_every:
             refresh, reason = FULL, "count"
         else:
@@ -139,4 +147,5 @@ class RefreshPolicy:
 
         self.frame = image.copy()
         self.mode = mode
+        self.scene = scene
         return Decision(refresh, bbox, reason)

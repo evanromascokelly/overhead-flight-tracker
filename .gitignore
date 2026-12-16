@@ -151,3 +151,7 @@ assets/logos/*.png
 
 # Dry-run frames (python flight-tracker.py --dry-run)
 /frames/
+
+# Screensaver pictures are your own choice (licensing); only the README is committed
+assets/screensaver/*
+!assets/screensaver/README.md

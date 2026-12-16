@@ -110,6 +110,27 @@
     </div>
     <div class="row" style="color:var(--muted); font-size:12px">Shows for 20 s each time the idle screen appears (Preview replays it). Real birthdays come from BIRTHDAYS in config.py.</div>
 
+    <h2>Screensaver</h2>
+    <div class="row">
+      <label><input type="checkbox" id="ssOn"> Pictures on the idle screen</label>
+      <button id="ssNext">Next picture</button>
+    </div>
+    <div class="row">
+      <label>Weather for
+        <select id="ssIdle">
+          <option value="0">0 s</option><option value="10">10 s</option><option value="30">30 s</option>
+          <option value="60">1 min</option><option value="300">5 min</option>
+        </select></label>
+      <label>picture for
+        <select id="ssInterval">
+          <option value="10">10 s</option><option value="30">30 s</option>
+          <option value="60">1 min</option><option value="300">5 min</option>
+        </select></label>
+    </div>
+    <div class="row" id="ssFit"></div>
+    <div class="row" id="ssBar"></div>
+    <div class="row live-status" id="ssStatus"></div>
+
     <h2>Refresh emulation</h2>
     <div class="row">
       <label>Full refresh after
@@ -284,6 +305,26 @@ function renderPanel() {
   buttons($("layouts"), s.layouts.map((l) => [l, l]), s.layout,
     (layout) => api("/api/config", {layout}).then(apply));
 
+  const ss = s.screensaver;
+  $("ssOn").checked = ss.enabled;
+  for (const [id, value] of [["ssIdle", ss.idle], ["ssInterval", ss.interval]]) {
+    const sel = $(id);
+    if (![...sel.options].some((o) => +o.value === value)) sel.add(new Option(`${value} s`, value));
+    sel.value = String(value);
+  }
+  buttons($("ssFit"), [["cover", "Fill (crop)"], ["contain", "Whole picture"]], ss.fit,
+    (screensaver_fit) => api("/api/config", {screensaver_fit}).then(apply));
+  buttons($("ssBar"), [["bottom", "Bar at bottom"], ["top", "Bar at top"]], ss.bar,
+    (screensaver_bar) => api("/api/config", {screensaver_bar}).then(apply));
+  $("ssStatus").textContent = (ss.demo
+      ? `No pictures in SCREENSAVER_DIR: ${ss.pictures} generated demo pictures. `
+      : `${ss.pictures} picture${ss.pictures === 1 ? "" : "s"} in SCREENSAVER_DIR. `) +
+    (!ss.enabled ? "Off (SCREENSAVER_ENABLED)."
+      : !ss.phase ? "Waiting for the idle screen."
+      : ss.phase === "picture" ? `Showing “${ss.showing}”, weather in ${ss.remaining} s.`
+      : `Weather; next picture in ${ss.remaining} s.`) +
+    ` ${ss.shown} shown.`;
+
   const fe = $("fullEvery");
   if (![...fe.options].some((o) => o.value === String(s.full_every))) fe.add(new Option(s.full_every));
   fe.value = String(s.full_every);
@@ -311,6 +352,10 @@ $("tar1090Set").onclick = () => api("/api/config", {tar1090_url: $("tar1090Url")
 $("tar1090Url").onkeydown = (e) => { if (e.key === "Enter") $("tar1090Set").click(); };
 $("bday").onkeydown = (e) => { if (e.key === "Enter") $("bdayShow").click(); };
 $("tick").onclick = () => { nextTick = Date.now() + $("interval").value * 1000; api("/api/tick", {}).then(apply); };
+$("ssOn").onchange = (e) => api("/api/config", {screensaver: e.target.checked}).then(apply);
+$("ssNext").onclick = () => api("/api/config", {screensaver_next: true}).then(apply);
+$("ssIdle").onchange = (e) => api("/api/config", {screensaver_idle: +e.target.value}).then(apply);
+$("ssInterval").onchange = (e) => api("/api/config", {screensaver_interval: +e.target.value}).then(apply);
 $("fullEvery").onchange = (e) => api("/api/config", {full_every: +e.target.value}).then(apply);
 $("forceFull").onclick = () => api("/api/config", {force_full: true}).then(apply);
 $("forceFast").onclick = () => api("/api/config", {force_fast: true}).then(apply);

@@ -25,14 +25,11 @@ from PIL import Image
 
 from eink import HEIGHT, WIDTH
 from eink.refresh import FAST, FULL, PARTIAL, changed_bbox, snap_bbox
+from eink.settings import EPD_VERSION
 
 logger = logging.getLogger(__name__)
 
 VERSIONS = ("V2", "V2_old")  # V2_old: panels sold before September 2023
-try:
-    from config import EPD_VERSION
-except (ModuleNotFoundError, NameError, ImportError):
-    EPD_VERSION = "V2"
 
 _INVERT = bytes(255 - i for i in range(256))
 

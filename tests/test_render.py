@@ -250,3 +250,25 @@ def test_birthday_banner_text(drawn, names, expected):
 def test_forecast_strip_without_birthday(drawn):
     render.render([], NOW, weather(), birthdays=[])
     assert {"1 PM", "2 PM", "6 PM"} <= set(_texts(drawn))
+
+
+@pytest.mark.parametrize("w", [None, "weather"])
+def test_idle_notice_replaces_the_footer(drawn, w):
+    """A "data delayed" note takes the footer's place, with the last update."""
+    image = render.render([], NOW, weather() if w else None, last_checked=NOW.replace(minute=40),
+                          birthdays=[], notice="Flight data delayed")
+    assert_frame(image)
+    texts = _texts(drawn)
+    assert "Flight data delayed  ·  last update 12:40 PM" in texts
+    assert not any(t.startswith("No flights overhead") for t in texts)
+    assert_apart(drawn.texts + drawn.shapes, "idle screen with notice")
+
+
+def test_idle_footer_without_notice(drawn):
+    render.render([], NOW, None, last_checked=NOW, birthdays=[])
+    assert "No flights overhead  ·  checked 12:58 PM" in _texts(drawn)
+
+
+def test_notice_is_ignored_on_the_flights_screen():
+    assert render.render([AIRLINE], NOW, notice="Flight data delayed").tobytes() == (
+        render.render([AIRLINE], NOW).tobytes())

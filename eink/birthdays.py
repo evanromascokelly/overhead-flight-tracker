@@ -20,6 +20,8 @@ import re
 import sys
 from datetime import datetime
 
+from eink.settings import BIRTHDAY_BANNER_SECONDS, BIRTHDAYS
+
 _FORMATS = ("%B %d", "%b %d", "%d %B", "%d %b", "%m-%d", "%m/%d")
 
 
@@ -66,16 +68,6 @@ def join_names(names):
         return "".join(names)
     return ", ".join(names[:-1]) + " & " + names[-1]
 
-
-try:
-    from config import BIRTHDAYS
-except (ModuleNotFoundError, NameError, ImportError):
-    BIRTHDAYS = {}
-
-try:
-    from config import BIRTHDAY_BANNER_SECONDS
-except (ModuleNotFoundError, NameError, ImportError):
-    BIRTHDAY_BANNER_SECONDS = 20
 
 CONFIGURED = parse_birthdays(BIRTHDAYS)
 

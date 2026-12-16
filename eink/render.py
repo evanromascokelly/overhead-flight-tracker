@@ -18,6 +18,7 @@ from eink import birthdays as bday
 from eink.airlines import airline_icao, airline_name
 from eink.fonts import font
 from eink.logos import draw_airline_icon, draw_airline_mark
+from eink.settings import CLOCK_24H, DATE_DAY_FIRST
 
 BLACK = icons.BLACK
 WHITE = icons.WHITE
@@ -28,23 +29,12 @@ UNKNOWN_AIRPORT = "?"
 
 COMPASS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
 
-try:
-    from config import CLOCK_24H
-except (ModuleNotFoundError, NameError, ImportError):
-    CLOCK_24H = False
-
 
 def _time(t):
     """'6:12 PM', or '18:12' with CLOCK_24H."""
     if CLOCK_24H:
         return t.strftime("%H:%M")
     return f"{t.hour % 12 or 12}:{t.minute:02d} {'AM' if t.hour < 12 else 'PM'}"
-
-
-try:
-    from config import DATE_DAY_FIRST
-except (ModuleNotFoundError, NameError, ImportError):
-    DATE_DAY_FIRST = False
 
 
 def _date(d):
@@ -531,9 +521,10 @@ def _birthday_banner(draw, names, top, bottom):
               font=font(size, "black"), fill=WHITE, anchor="mt")
 
 
-def render_idle(now, weather=None, last_checked=None, birthdays=None):
+def render_idle(now, weather=None, last_checked=None, birthdays=None, notice=None):
     """Clock + weather. birthdays: names to celebrate today; None = look them
-    up from config BIRTHDAYS."""
+    up from config BIRTHDAYS. notice: a short note (e.g. "Flight data
+    delayed") shown in bold in the footer instead of "No flights overhead"."""
     image, draw = _canvas()
     if birthdays is None:
         birthdays = bday.birthdays_on(now, bday.CONFIGURED)
@@ -612,10 +603,16 @@ def render_idle(now, weather=None, last_checked=None, birthdays=None):
         _birthday_banner(draw, birthdays, 310, 436)
 
     # Footer
-    footer = "No flights overhead"
-    if last_checked is not None:
-        footer += f"  ·  checked {_time(last_checked)}"
-    draw.text((MARGIN, HEIGHT - 16), footer, font=font(16), fill=BLACK, anchor="ls")
+    if notice:
+        footer, footer_font = notice, font(16, "bold")
+        if last_checked is not None:
+            footer += f"  ·  last update {_time(last_checked)}"
+    else:
+        footer, footer_font = "No flights overhead", font(16)
+        if last_checked is not None:
+            footer += f"  ·  checked {_time(last_checked)}"
+    draw.text((MARGIN, HEIGHT - 16), _fit(draw, footer, footer_font, 460), font=footer_font,
+              fill=BLACK, anchor="ls")
     if weather and weather.get("location"):
         draw.text((WIDTH - MARGIN, HEIGHT - 16), weather["location"],
                   font=font(16), fill=BLACK, anchor="rs")
@@ -624,9 +621,10 @@ def render_idle(now, weather=None, last_checked=None, birthdays=None):
 
 
 def render(flights, now, weather=None, layout="list", last_checked=None,
-           units="metric", marks="icon", birthdays=None):
+           units="metric", marks="icon", birthdays=None, notice=None):
     """Pick the screen for the current state. marks: 'icon' or 'wordmark'.
-    birthdays: names to celebrate on the idle screen (None = from config)."""
+    birthdays: names to celebrate on the idle screen (None = from config).
+    notice: footer note for the idle screen (e.g. "Flight data delayed")."""
     if flights:
         return LAYOUTS[layout](flights, now, weather, units=units, marks=marks)
-    return render_idle(now, weather, last_checked, birthdays)
+    return render_idle(now, weather, last_checked, birthdays, notice)

@@ -24,22 +24,10 @@ from dataclasses import dataclass
 from PIL import ImageChops
 
 from eink import HEIGHT, WIDTH
+from eink.settings import FAST_REFRESH_FLIGHTS, FULL_REFRESH_EVERY, FULL_REFRESH_INTERVAL
 
 NONE, FULL, FAST, PARTIAL = "none", "full", "fast", "partial"
 REFRESHES = (FULL, FAST, PARTIAL)
-
-try:
-    from config import FULL_REFRESH_EVERY
-except (ModuleNotFoundError, NameError, ImportError):
-    FULL_REFRESH_EVERY = 10  # partial refreshes between full ones
-try:
-    from config import FULL_REFRESH_INTERVAL
-except (ModuleNotFoundError, NameError, ImportError):
-    FULL_REFRESH_INTERVAL = 3600  # seconds; a full refresh at least this often
-try:
-    from config import FAST_REFRESH_FLIGHTS
-except (ModuleNotFoundError, NameError, ImportError):
-    FAST_REFRESH_FLIGHTS = False
 
 
 def changed_bbox(old, new):

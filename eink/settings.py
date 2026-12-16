@@ -1,0 +1,60 @@
+"""Every setting the e-ink tracker reads, with its default, in one place.
+
+Override any of them in config.py (git-ignored) in the repo root, e.g.
+
+    LAYOUT = "hero"
+    UNITS = "metric"
+    BIRTHDAYS = {"Alex": "March 14"}
+
+A setting missing from config.py (or no config.py at all) keeps the default
+below. Modules read settings from here rather than from config directly.
+"""
+
+_MISSING = object()
+
+
+def _setting(name, default):
+    try:
+        config = __import__("config")
+    except ImportError:
+        return default
+    value = getattr(config, name, _MISSING)
+    return default if value is _MISSING else value
+
+
+# --- display ------------------------------------------------------------------
+
+LAYOUT = _setting("LAYOUT", "list")  # flights screen: "list" (equal rows) or "hero"
+LOGO_STYLE = _setting("LOGO_STYLE", "icon")  # airline marks: "icon" or "wordmark"
+UNITS = _setting("UNITS", "imperial")  # "imperial" (ft, mi, °F) or "metric" (ft, km, °C)
+CLOCK_24H = _setting("CLOCK_24H", False)  # "18:12" instead of "6:12 PM"
+DATE_DAY_FIRST = _setting("DATE_DAY_FIRST", False)  # "16 December 2026"
+
+# --- birthdays (see eink/birthdays.py for the date formats) -------------------
+
+BIRTHDAYS = _setting("BIRTHDAYS", {})  # {"Alex": "March 14", ...}
+BIRTHDAY_BANNER_SECONDS = _setting("BIRTHDAY_BANNER_SECONDS", 20)
+
+# --- panel and refresh policy (see eink/refresh.py) ---------------------------
+
+EPD_VERSION = _setting("EPD_VERSION", "V2")  # "V2", or "V2_old" for pre-Sept-2023 panels
+FULL_REFRESH_EVERY = _setting("FULL_REFRESH_EVERY", 10)  # partial refreshes between full ones
+FULL_REFRESH_INTERVAL = _setting("FULL_REFRESH_INTERVAL", 3600)  # s; a full refresh at least this often
+FAST_REFRESH_FLIGHTS = _setting("FAST_REFRESH_FLIGHTS", False)  # fast instead of full on the flights screen
+
+# --- flight data ----------------------------------------------------------------
+
+# Area searched (only this box is sent to FlightRadar24) and the home point
+# flights are sorted by distance from (never sent anywhere).
+ZONE_HOME = _setting("ZONE_HOME", {"tl_y": 47.68, "tl_x": -122.45, "br_y": 47.54, "br_x": -122.25})
+LOCATION_HOME = _setting("LOCATION_HOME", [47.6062, -122.3321, 0])  # lat, lon, (unused)
+MIN_ALTITUDE = _setting("MIN_ALTITUDE", 100)  # feet
+MAX_ALTITUDE = _setting("MAX_ALTITUDE", 10000)  # feet
+FETCH_INTERVAL = _setting("FETCH_INTERVAL", 30)  # seconds between flight fetches
+STALE_AFTER = _setting("STALE_AFTER", 300)  # s without a good fetch -> "data delayed" note
+TAR1090_URL = _setting("TAR1090_URL", None)  # set to use a local tar1090 instead of FR24
+
+# --- weather ------------------------------------------------------------------
+
+WEATHER_LOCATION = _setting("WEATHER_LOCATION", "Seattle")  # name shown on the idle screen
+WEATHER_INTERVAL = _setting("WEATHER_INTERVAL", 900)  # seconds between weather fetches

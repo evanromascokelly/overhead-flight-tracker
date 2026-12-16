@@ -1,0 +1,63 @@
+{
+  "_note": "Crafted (none were in range while recording) to match how FR24 serves owner-blocked flights: details callsign 'Blocked', no registration, number or route; the feed carries the aircraft type as the callsign.",
+  "id": "3a000004",
+  "feed": [
+    "",
+    47.5952,
+    -122.383,
+    160,
+    8900,
+    310,
+    "",
+    "F-KSEA1",
+    "GLF5",
+    "",
+    1797393903,
+    "",
+    "",
+    "",
+    0,
+    0,
+    "GLF5",
+    0,
+    ""
+  ],
+  "details": {
+    "identification": {
+      "id": "3a000004",
+      "row": 1000000000,
+      "number": {
+        "default": null,
+        "alternative": null
+      },
+      "callsign": "Blocked"
+    },
+    "status": {
+      "live": true,
+      "text": "Estimated- 20:18",
+      "icon": null,
+      "estimated": null,
+      "ambiguous": false
+    },
+    "aircraft": {
+      "model": {
+        "code": "GLF5",
+        "text": "Gulfstream G550"
+      },
+      "countryId": 236,
+      "registration": null,
+      "age": null,
+      "msn": null,
+      "images": null,
+      "hex": null
+    },
+    "airline": null,
+    "owner": null,
+    "airport": {
+      "origin": null,
+      "destination": null,
+      "real": null
+    },
+    "trail": []
+  }
+}

@@ -1,0 +1,102 @@
+{
+  "_note": "Recorded FR24 shape of a private Cessna, anonymised: made-up registration, positions and times. No destination filed.",
+  "id": "3a000003",
+  "feed": [
+    "A00003",
+    47.6512,
+    -122.3612,
+    218,
+    2200,
+    73,
+    "",
+    "F-KBFI1",
+    "C150",
+    "N4821Q",
+    1797393901,
+    "BFI",
+    "",
+    "",
+    0,
+    -256,
+    "N4821Q",
+    0,
+    ""
+  ],
+  "details": {
+    "identification": {
+      "id": "3a000003",
+      "row": 1000000000,
+      "number": {
+        "default": null,
+        "alternative": null
+      },
+      "callsign": "N4821Q"
+    },
+    "status": {
+      "live": true,
+      "text": "Estimated- 20:18",
+      "icon": null,
+      "estimated": null,
+      "ambiguous": false
+    },
+    "aircraft": {
+      "model": {
+        "code": "C150",
+        "text": "Cessna 150F"
+      },
+      "countryId": 236,
+      "registration": "N4821Q",
+      "age": null,
+      "msn": null,
+      "images": null,
+      "hex": null
+    },
+    "airline": {
+      "name": "Private owner",
+      "code": null,
+      "url": null
+    },
+    "owner": null,
+    "airport": {
+      "origin": {
+        "name": "Seattle Boeing Field",
+        "code": {
+          "iata": "BFI",
+          "icao": "KBFI"
+        },
+        "position": {
+          "latitude": 47.53,
+          "longitude": -122.31,
+          "altitude": 21,
+          "country": {
+            "id": 236,
+            "name": "United States",
+            "code": "US",
+            "codeLong": "USA"
+          },
+          "region": {
+            "city": "Seattle"
+          }
+        },
+        "timezone": {
+          "name": "America/Los_Angeles",
+          "offset": -28800,
+          "offsetHours": "-8:00",
+          "abbr": "PST",
+          "abbrName": "Pacific Standard Time",
+          "isDst": false
+        },
+        "visible": true,
+        "website": null,
+        "info": {
+          "terminal": null,
+          "baggage": null,
+          "gate": null
+        }
+      },
+      "destination": null,
+      "real": null
+    },
+    "trail": []
+  }
+}

@@ -1,0 +1,4 @@
+# Test dependencies (no hardware libraries): pip install -r requirements-dev.txt
+Pillow>=10
+FlightRadarAPI==1.5.1
+pytest>=8

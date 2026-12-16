@@ -6,8 +6,9 @@ Run from the repo root:
 
 then open http://localhost:8080. The page shows exactly the 1-bit frames the
 real panel would receive, rendered by the eink package from either simulated
-flights or live FlightRadar24 data (via utilities/overhead_fr24.py, the same
-code the tracker uses). Weather is simulated, or live from the configured
+flights, live FlightRadar24 data or your own ADS-B receiver (via
+utilities/overhead_fr24.py / overhead_tar1090.py, the same code the tracker
+uses). Weather is simulated, or live from the configured
 provider (utilities/weather.py) for the home point, rounded to ~1 km.
 
 Frames go through the same refresh policy as the real panel
@@ -64,6 +65,7 @@ ZONES = {
     },
 }
 MAX_ALTITUDES = [10000, 20000, 50000]
+LIVE_SOURCES = ("live", "tar1090")  # FR24, your own receiver
 WEATHER_INTERVAL = 900  # s between live weather fetches
 DEFAULT_HOME = (47.6062, -122.3321)  # downtown Seattle; used locally only
 DEFAULT_LOCATION_NAME = "Seattle"
@@ -95,6 +97,7 @@ class Mockup:
         self.source = "sim"
         self.zone = next(iter(ZONES))
         self.max_altitude = 10000
+        self.tar1090_url = settings.TAR1090_URL or ""
         self.overhead = None
         self.live_flights = []
         self.live_error = None
@@ -128,17 +131,30 @@ class Mockup:
 
     def _make_overhead(self):
         # Imported lazily so simulated mode works without FlightRadarAPI.
-        from utilities.overhead_fr24 import Overhead
+        if self.source == "tar1090":
+            from utilities.overhead_tar1090 import Overhead
 
+            extra = {"url": self.tar1090_url}
+        else:
+            from utilities.overhead_fr24 import Overhead
+
+            extra = {}
         self.overhead = Overhead(
             zone=ZONES[self.zone]["zone"],
             home=self.home,
             min_altitude=100,
             max_altitude=self.max_altitude,
+            **extra,
         )
 
+    def _reset_live(self):
+        """Drop the live source and its flights (new source, area or URL)."""
+        self.overhead = None
+        self.live_flights = []
+        self.live_error = None
+
     def tick(self):
-        if self.source == "live":
+        if self.source in LIVE_SOURCES:
             if self.overhead is None:
                 self._make_overhead()
             self.overhead.grab_data()  # no-op if a grab is already running
@@ -199,7 +215,7 @@ class Mockup:
 
     @property
     def flights(self):
-        return self.live_flights if self.source == "live" else self.sim.flights
+        return self.live_flights if self.source in LIVE_SOURCES else self.sim.flights
 
     def configure(self, cfg):
         if cfg.get("layout") in render.LAYOUTS:
@@ -223,16 +239,23 @@ class Mockup:
             self.sim.target_count = None if count in (None, "auto") else int(count)
             if self.source == "sim":
                 self.tick()
-        if cfg.get("source") in ("sim", "live") and cfg["source"] != self.source:
+        if "tar1090_url" in cfg:
+            url = str(cfg["tar1090_url"] or "").strip()
+            if url != self.tar1090_url:
+                self.tar1090_url = url
+                if self.source == "tar1090":
+                    self._reset_live()
+                    self.tick()
+        if cfg.get("source") in ("sim", *LIVE_SOURCES) and cfg["source"] != self.source:
             self.source = cfg["source"]
+            self._reset_live()
             self.tick()
         if cfg.get("zone") in ZONES or cfg.get("max_altitude") in MAX_ALTITUDES:
             self.zone = cfg.get("zone") if cfg.get("zone") in ZONES else self.zone
             if cfg.get("max_altitude") in MAX_ALTITUDES:
                 self.max_altitude = cfg["max_altitude"]
-            self.overhead = None
-            self.live_flights = []
-            if self.source == "live":
+            self._reset_live()
+            if self.source in LIVE_SOURCES:
                 self.tick()
         if "full_every" in cfg:
             self.display.policy.full_every = max(1, int(cfg["full_every"]))
@@ -306,6 +329,7 @@ class Mockup:
             "zones": {k: v["label"] for k, v in ZONES.items()},
             "max_altitude": self.max_altitude,
             "max_altitudes": MAX_ALTITUDES,
+            "tar1090_url": self.tar1090_url,
             "live_busy": bool(self.overhead and self.overhead.processing),
             "live_error": self.live_error,
             "live_fetches": self.live_fetches,

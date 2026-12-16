@@ -2,10 +2,17 @@ from FlightRadarAPI import FlightRadar24API
 
 from threading import Thread, Lock, Event
 from time import sleep
-import math
 import os
 
 from utilities.airline_icons import ensure_icon
+from utilities.flight_common import (  # noqa: F401 - re-exported
+    BLANK_FIELDS,
+    EARTH_RADIUS_KM,
+    bearing_deg,
+    clean_field as _clean_field,
+    ground_distance_km,
+    slant_distance_km,
+)
 
 try:
     from config import MIN_ALTITUDE
@@ -17,8 +24,6 @@ RETRIES = 3
 RATE_LIMIT_DELAY = 1
 MAX_FLIGHT_LOOKUP = 5
 MAX_ALTITUDE = 10000  # feet
-EARTH_RADIUS_KM = 6371
-BLANK_FIELDS = ["", "N/A", "NONE"]
 
 LOGO_DIR = os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "..", "assets", "logos", "fr24"
@@ -35,21 +40,6 @@ except (ModuleNotFoundError, NameError, ImportError):
     LOCATION_DEFAULT = [51.509865, -0.118092, 0]
 
 
-def _clean_field(value):
-    if value is None:
-        return ""
-
-    try:
-        value = value.strip()
-    except AttributeError:
-        value = str(value).strip()
-
-    if value.upper() in BLANK_FIELDS:
-        return ""
-
-    return value
-
-
 def _get(data, *keys):
     """Nested dict lookup that tolerates missing keys and None values."""
     for key in keys:
@@ -57,23 +47,6 @@ def _get(data, *keys):
             return None
         data = data.get(key)
     return data
-
-
-def ground_distance_km(lat1, lon1, lat2, lon2):
-    """Great-circle (haversine) distance."""
-    p1, p2 = math.radians(lat1), math.radians(lat2)
-    dp, dl = p2 - p1, math.radians(lon2 - lon1)
-    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
-    return 2 * EARTH_RADIUS_KM * math.asin(math.sqrt(a))
-
-
-def bearing_deg(lat1, lon1, lat2, lon2):
-    """Initial compass bearing from point 1 to point 2."""
-    p1, p2 = math.radians(lat1), math.radians(lat2)
-    dl = math.radians(lon2 - lon1)
-    x = math.sin(dl) * math.cos(p2)
-    y = math.cos(p1) * math.sin(p2) - math.sin(p1) * math.cos(p2) * math.cos(dl)
-    return (math.degrees(math.atan2(x, y)) + 360) % 360
 
 
 def distance_from_flight_to_home(flight, home=LOCATION_DEFAULT):
@@ -84,9 +57,7 @@ def distance_from_flight_to_home(flight, home=LOCATION_DEFAULT):
     0.018 km made every flight ~6371 km away and the sort followed altitude.)
     """
     try:
-        ground = ground_distance_km(home[0], home[1], flight.latitude, flight.longitude)
-        height = 0.0003048 * flight.altitude
-        return math.hypot(ground, height)
+        return slant_distance_km(home, flight.latitude, flight.longitude, flight.altitude)
 
     except (AttributeError, TypeError, ValueError, IndexError):
         return 1e6

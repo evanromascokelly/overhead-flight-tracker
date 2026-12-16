@@ -450,9 +450,12 @@ def test_settings_defaults_and_overrides(monkeypatch):
 
 def test_make_source_picks_tar1090(monkeypatch):
     monkeypatch.setattr(settings, "TAR1090_URL", "http://localhost:8080/data/aircraft.json")
-    pytest.importorskip("requests")
     source = app_module.make_source()
     assert type(source).__module__ == "utilities.overhead_tar1090"
+    assert source.url == "http://localhost:8080/data/aircraft.json"
+    assert (source.zone, source.home) == (settings.ZONE_HOME, settings.LOCATION_HOME)
+    assert (source.min_altitude, source.max_altitude) == (
+        settings.MIN_ALTITUDE, settings.MAX_ALTITUDE)
     monkeypatch.setattr(settings, "TAR1090_URL", None)
     source = app_module.make_source()
     assert type(source).__module__ == "utilities.overhead_fr24"

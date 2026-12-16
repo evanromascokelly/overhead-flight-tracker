@@ -234,12 +234,13 @@ Add a single line to your `config.py`, using the URL you found above:
 TAR1090_URL = "http://your-receiver:8080/data/aircraft.json"
 ```
 
-That’s all. The tracker will automatically use your local receiver when `TAR1090_URL` is present, and fall back to FlightRadar24 if it is not set. Existing `config.py` files require no changes.
+That’s all. The tracker will automatically use your local receiver when `TAR1090_URL` is present, and fall back to FlightRadar24 if it is not set. There is no default receiver address. The base URL of the tar1090 page (e.g. `http://your-receiver/tar1090`) also works. The same `ZONE_HOME`, `LOCATION_HOME`, `MIN_ALTITUDE` and `MAX_ALTITUDE` settings apply as for FlightRadar24.
 
 #### Differences from FlightRadar24 mode
 
 - Aircraft type (e.g. "Airbus A-320") is sourced directly from the tar1090 aircraft database — no external lookup needed
-- Origin and destination airport codes are looked up via [adsbdb.com](https://api.adsbdb.com) by callsign, with an 8-hour local cache
+- Origin and destination airports (and the flight number) are looked up from the [adsb.im](https://adsb.im) route API by callsign, in one request per fetch, with an 8-hour local cache. Only the callsigns and positions of the aircraft shown are sent, never your home location
+- Airline names and icons come from the callsign prefix (`eink/airlines.py`); callsigns without one (e.g. `N4821Q`) are shown as private flights
 - All position and altitude data comes from your receiver in real time
 - No rate limiting or API key required
 

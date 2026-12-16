@@ -2,8 +2,9 @@
 
 A browser preview of the 800×480 black/white layouts for the Waveshare 7.5"
 e-Paper HAT. Frames are rendered by the `eink` package (the same code that
-will drive the real panel) from simulated flights or live FlightRadar24 data
-(fetched by `utilities/overhead_fr24.py`, the tracker's own data code).
+will drive the real panel) from simulated flights, live FlightRadar24 data or
+your own tar1090 receiver (fetched by `utilities/overhead_fr24.py` /
+`overhead_tar1090.py`, the tracker's own data code).
 Weather is simulated, or live from `utilities/weather.py`.
 
 ```
@@ -21,8 +22,11 @@ defaults; `--home LAT,LON` overrides the home point. FR24 only ever receives
 the bounding box of the chosen area; live weather sends the home point
 rounded to 2 decimal places (~1 km) to the weather provider.
 
-- **Flight data**: Simulated, or Live FR24 with a choice of area and maximum
-  altitude. A live fetch takes ~1 s per flight (details are rate-limited).
+- **Flight data**: Simulated, Live FR24, or Live tar1090 (your own ADS-B
+  receiver; enter its URL, prefilled from `TAR1090_URL`), each live source
+  with a choice of area and maximum altitude. A live FR24 fetch takes ~1 s
+  per flight (details are rate-limited). A failed fetch shows its error in
+  red.
 - **Weather**: Simulated, or Live weather from `WEATHER_PROVIDER`
   (Open-Meteo by default) for the home point, in the units chosen under
   View. Fetched every 15 min, on Refresh and when the units change. A

@@ -66,6 +66,10 @@
     <h2>Flight data</h2>
     <div class="row" id="sources"></div>
     <div id="liveOptions">
+      <div class="row" id="tar1090Row">
+        <input id="tar1090Url" placeholder="http://your-receiver/tar1090" style="flex:1; font:inherit; background:#3a3a3f; color:var(--ui-text); border:1px solid #4a4a50; border-radius:6px; padding:5px 8px">
+        <button id="tar1090Set">Use</button>
+      </div>
       <div class="row" id="zones"></div>
       <div class="row">Max altitude <span id="maxAlts" class="row" style="margin:0"></span></div>
       <div class="row live-status" id="liveStatus"></div>
@@ -229,7 +233,7 @@ function buttons(container, items, current, onClick) {
 
 function renderPanel() {
   const s = state;
-  buttons($("sources"), [["sim", "Simulated"], ["live", "Live FR24"]], s.source,
+  buttons($("sources"), [["sim", "Simulated"], ["live", "Live FR24"], ["tar1090", "Live tar1090"]], s.source,
     (source) => api("/api/config", {source}).then(apply));
   buttons($("zones"), Object.entries(s.zones), s.zone,
     (zone) => api("/api/config", {zone}).then(apply));
@@ -241,12 +245,17 @@ function renderPanel() {
     (marks) => api("/api/config", {marks}).then(apply));
   buttons($("unitsRow"), [["imperial", "mi / °F"], ["metric", "km / °C"]], s.units,
     (units) => api("/api/config", {units}).then(apply));
-  $("liveOptions").classList.toggle("hidden", s.source !== "live");
+  const live = s.source === "live" || s.source === "tar1090";
+  $("liveOptions").classList.toggle("hidden", !live);
+  $("tar1090Row").classList.toggle("hidden", s.source !== "tar1090");
+  const urlBox = $("tar1090Url");
+  if (document.activeElement !== urlBox) urlBox.value = s.tar1090_url;
   $("simOptions").classList.toggle("hidden", s.source !== "sim");
   const ls = $("liveStatus");
   ls.classList.toggle("error", !!s.live_error);
   ls.textContent = s.live_error ? `Last fetch failed: ${s.live_error}`
-    : s.live_busy ? "Fetching from FlightRadar24… (≈1 s per flight for details)"
+    : s.live_busy ? (s.source === "tar1090" ? "Fetching from the receiver…"
+      : "Fetching from FlightRadar24… (≈1 s per flight for details)")
     : `${s.live_fetches} live fetch${s.live_fetches === 1 ? "" : "es"}`;
   buttons($("weatherSources"), [["sim", "Simulated"], ["live", `Live weather (${s.weather_provider})`]],
     s.weather_source, (weather_source) => api("/api/config", {weather_source}).then(apply));
@@ -258,16 +267,16 @@ function renderPanel() {
     $("weatherSources").appendChild(r);
   }
   const ws = $("weatherStatus");
-  const live = s.weather_source === "live";
-  ws.classList.toggle("error", live && !!s.weather_error);
-  ws.textContent = !live ? "Simulated conditions; they change now and then on a data update."
+  const liveWeather = s.weather_source === "live";
+  ws.classList.toggle("error", liveWeather && !!s.weather_error);
+  ws.textContent = !liveWeather ? "Simulated conditions; they change now and then on a data update."
     : s.weather_busy ? "Fetching weather…"
     : s.weather_error ? `Weather fetch failed: ${s.weather_error}` +
         (s.weather_shown ? ` · showing the forecast from ${s.weather_fetched}` : " · no weather shown")
     : s.weather_fetched ? `Fetched ${s.weather_fetched} (every 15 min)`
     : "";
 
-  $("flightsTitle").textContent = s.source === "live" ? "Live flights (nearest first)" : "Simulated flights";
+  $("flightsTitle").textContent = live ? "Live flights (nearest first)" : "Simulated flights";
 
   buttons($("counts"),
     [[null, "Varying"], [0, "0"], [1, "1"], [2, "2"], [3, "3"], [4, "4"], [5, "5"]],
@@ -298,6 +307,8 @@ function renderPanel() {
 
 $("bdayShow").onclick = () => api("/api/config", {birthday_preview: $("bday").value}).then(apply);
 $("bdayClear").onclick = () => { $("bday").value = ""; api("/api/config", {birthday_preview: ""}).then(apply); };
+$("tar1090Set").onclick = () => api("/api/config", {tar1090_url: $("tar1090Url").value}).then(apply);
+$("tar1090Url").onkeydown = (e) => { if (e.key === "Enter") $("tar1090Set").click(); };
 $("bday").onkeydown = (e) => { if (e.key === "Enter") $("bdayShow").click(); };
 $("tick").onclick = () => { nextTick = Date.now() + $("interval").value * 1000; api("/api/tick", {}).then(apply); };
 $("fullEvery").onchange = (e) => api("/api/config", {full_every: +e.target.value}).then(apply);

@@ -125,23 +125,22 @@ def default_weather_provider():
 
 
 def make_source():
-    """FR24 by default; a local tar1090 when TAR1090_URL is set."""
-    if settings.TAR1090_URL:
-        # The tar1090 module still reads its URL, zone, home and altitude
-        # limits from config itself and takes no arguments.
-        from utilities.overhead_tar1090 import Overhead
-
-        logger.info("flight data: tar1090")
-        return Overhead()
-    from utilities.overhead_fr24 import Overhead
-
-    logger.info("flight data: FlightRadar24")
-    return Overhead(
+    """FR24 by default; a local tar1090 receiver when TAR1090_URL is set."""
+    kwargs = dict(
         zone=settings.ZONE_HOME,
         home=settings.LOCATION_HOME,
         min_altitude=settings.MIN_ALTITUDE,
         max_altitude=settings.MAX_ALTITUDE,
     )
+    if settings.TAR1090_URL:
+        from utilities.overhead_tar1090 import Overhead
+
+        logger.info("flight data: tar1090")
+        return Overhead(url=settings.TAR1090_URL, **kwargs)
+    from utilities.overhead_fr24 import Overhead
+
+    logger.info("flight data: FlightRadar24")
+    return Overhead(**kwargs)
 
 
 class SimulatedSource:

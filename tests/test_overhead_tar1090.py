@@ -284,3 +284,11 @@ def test_icon_failure_keeps_flights(overhead, monkeypatch):
     o.refresh()
     assert o.error is None
     assert o.data
+
+
+@pytest.mark.parametrize(
+    "url", ["file:///etc/passwd?.json", "ftp://r.local/aircraft.json", "r.local:8080", "http://"]
+)
+def test_aircraft_url_only_http(url):
+    with pytest.raises(ValueError):
+        tar1090.aircraft_url(url)

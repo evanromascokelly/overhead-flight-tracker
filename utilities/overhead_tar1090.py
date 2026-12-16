@@ -20,6 +20,7 @@ A base URL like "http://your-receiver/tar1090" also works.
 import json
 import logging
 import re
+import urllib.parse
 import urllib.request
 from threading import Event, Lock, Thread
 from time import monotonic
@@ -55,6 +56,9 @@ def aircraft_url(url):
     url = (url or "").strip()
     if not url:
         raise ValueError("TAR1090_URL is not set")
+    parts = urllib.parse.urlsplit(url)
+    if parts.scheme not in ("http", "https") or not parts.netloc:
+        raise ValueError("TAR1090_URL must be an http:// or https:// URL")
     if url.endswith(".json"):
         return url
     return url.rstrip("/") + "/data/aircraft.json"

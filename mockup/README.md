@@ -15,6 +15,21 @@ python3 -m venv /tmp/mockup-env
 
 Open http://localhost:8080.
 
+The mockup is a development tool with no login, so it is locked down:
+
+- It listens on localhost only. Inside a container or VM whose port you
+  publish to the host, pass `--host ::` (all interfaces). It then warns at
+  startup.
+- It only answers requests addressed to `localhost`, `127.0.0.1` or `[::1]`,
+  which stops DNS-rebinding tricks. To open it from another computer, pass
+  `--host ::` plus `--allow-host NAME` (repeatable) with the name or IP you
+  type in that computer's browser.
+- Settings can only be changed by its own page: POSTs must be JSON and come
+  from an allowed origin.
+- A tar1090 URL must be `http://` or `https://`.
+
+It isn't installed or run on the Pi.
+
 The live-data area, the home point (flights are sorted by distance from it)
 and the weather location name come from `ZONE_HOME`, `LOCATION_HOME` and
 `WEATHER_LOCATION` in your `config.py` when set, else generic Seattle

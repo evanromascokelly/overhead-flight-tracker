@@ -27,6 +27,7 @@ import threading
 import time
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlsplit
 
 from eink import fonts, render, screensaver, settings
 from eink.birthdays import BirthdayBanner
@@ -432,6 +433,43 @@ class Mockup:
 
 MOCKUP = None
 
+# Host names the server answers to. Anything else is refused, which stops DNS
+# rebinding (a web page pointing its own domain at this machine). Extend with
+# --allow-host to open the mockup from another computer.
+LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
+ALLOWED_HOSTS = set(LOCAL_HOSTS)
+
+
+def _hostname(value):
+    """'localhost:8080' -> 'localhost', '[::1]:8080' -> '::1'; None if unparsable."""
+    try:
+        return urlsplit("//" + value.strip()).hostname
+    except ValueError:
+        return None
+
+
+def host_allowed(host_header, allowed=None):
+    """Is the request's Host header one of the allowed names?"""
+    allowed = ALLOWED_HOSTS if allowed is None else allowed
+    return bool(host_header) and _hostname(host_header) in allowed
+
+
+def origin_allowed(origin, allowed=None):
+    """Is a POST's Origin this mockup's own page? No Origin (curl, scripts) is
+    fine: browsers always send one on cross-site POSTs."""
+    if not origin:
+        return True
+    allowed = ALLOWED_HOSTS if allowed is None else allowed
+    try:
+        parts = urlsplit(origin)
+        return parts.scheme == "http" and parts.hostname in allowed
+    except ValueError:
+        return False
+
+
+def is_local_bind(host):
+    return host in LOCAL_HOSTS
+
 
 class Handler(BaseHTTPRequestHandler):
     def _send(self, status, body, content_type):
@@ -451,7 +489,18 @@ class Handler(BaseHTTPRequestHandler):
             return {}
         return json.loads(self.rfile.read(length) or b"{}")
 
+    def _refuse(self, why):
+        self._send(403, why.encode(), "text/plain")
+
+    def _host_ok(self):
+        if host_allowed(self.headers.get("Host")):
+            return True
+        self._refuse("unexpected Host header; see --allow-host")
+        return False
+
     def do_GET(self):
+        if not self._host_ok():
+            return
         path = self.path.split("?")[0]
         if path in ("/", "/index.html"):
             with open(os.path.join(HERE, "index.html"), "rb") as f:
@@ -466,6 +515,18 @@ class Handler(BaseHTTPRequestHandler):
             self._send(404, b"not found", "text/plain")
 
     def do_POST(self):
+        if not self._host_ok():
+            return
+        # Only the mockup's own page may change settings: a JSON content type
+        # can't be sent cross-site without a CORS preflight, which this server
+        # never answers, and a cross-site Origin is refused outright.
+        content_type = (self.headers.get("Content-Type") or "").split(";")[0].strip()
+        if content_type != "application/json":
+            self._refuse("Content-Type must be application/json")
+            return
+        if not origin_allowed(self.headers.get("Origin")):
+            self._refuse("cross-origin request refused")
+            return
         path = self.path.split("?")[0]
         try:
             body = self._body()
@@ -502,7 +563,16 @@ class DualStackServer(ThreadingHTTPServer):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--host", default="::", help="'::' = all IPv4 + IPv6")
+    parser.add_argument(
+        "--host", default="localhost",
+        help="address to listen on (default localhost). '::' = all IPv4 + IPv6 "
+        "interfaces, e.g. inside a container whose port is published",
+    )
+    parser.add_argument(
+        "--allow-host", action="append", default=[], metavar="NAME",
+        help="extra Host name the server answers to (repeatable), e.g. this "
+        "machine's LAN name or IP when opening the mockup from another computer",
+    )
     parser.add_argument("--port", type=int, default=8080)
     parser.add_argument(
         "--home", default=",".join(map(str, DEFAULT_HOME)),
@@ -515,8 +585,16 @@ def main():
     global MOCKUP
     MOCKUP = Mockup(home=tuple(float(v) for v in args.home.split(",")))
 
+    ALLOWED_HOSTS.update(name.strip("[]").lower() for name in args.allow_host)
+
     server_class = DualStackServer if ":" in args.host else ThreadingHTTPServer
     server = server_class((args.host, args.port), Handler)
+    if not is_local_bind(args.host):
+        print(
+            f"Warning: listening on {args.host!r}, not just this machine. The mockup "
+            "has no login; only requests addressed to "
+            f"{', '.join(sorted(ALLOWED_HOSTS))} are answered."
+        )
     print(f"E-ink mockup on http://localhost:{args.port}  (Ctrl-C to stop)")
     try:
         server.serve_forever()

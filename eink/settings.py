@@ -74,7 +74,7 @@ OPENWEATHER_API_KEY = _setting("OPENWEATHER_API_KEY", None)  # for "openweather"
 # a birthday banner wins. Off by default: the idle screen is then unchanged.
 SCREENSAVER_ENABLED = _setting("SCREENSAVER_ENABLED", False)
 SCREENSAVER_DIR = _setting("SCREENSAVER_DIR", "assets/screensaver")  # relative to the repo root
-SCREENSAVER_IDLE_MINUTES = _setting("SCREENSAVER_IDLE_MINUTES", 5)  # weather screen between pictures; 0 = pictures only
+SCREENSAVER_WEATHER_INTERVAL = _setting("SCREENSAVER_WEATHER_INTERVAL", 300)  # s of weather screen between pictures; 0 = pictures only
 SCREENSAVER_INTERVAL = _setting("SCREENSAVER_INTERVAL", 300)  # seconds each picture shows
 SCREENSAVER_FIT = _setting("SCREENSAVER_FIT", "cover")  # "cover" (fill, crop centre) or "contain" (whole picture on white)
 SCREENSAVER_BAR = _setting("SCREENSAVER_BAR", "bottom")  # clock bar: "bottom" or "top"

@@ -133,7 +133,7 @@ class Mockup:
         self.screensaver_fit = (settings.SCREENSAVER_FIT
                                 if settings.SCREENSAVER_FIT in screensaver.FITS else "cover")
         self.screensaver = screensaver.Screensaver(
-            self._library(), idle_seconds=30, interval=30)
+            self._library(), weather_interval=30, interval=30)
 
     def now(self):
         return datetime.now(timezone.utc).replace(tzinfo=None) + self.tz_offset
@@ -289,8 +289,8 @@ class Mockup:
         if "screensaver" in cfg:
             self.screensaver_enabled = bool(cfg["screensaver"])
             self.screensaver.reset()
-        if "screensaver_idle" in cfg:
-            self.screensaver.idle_seconds = max(0, float(cfg["screensaver_idle"]))
+        if "screensaver_weather" in cfg:
+            self.screensaver.weather_interval = max(0, float(cfg["screensaver_weather"]))
         if "screensaver_interval" in cfg:
             self.screensaver.interval = max(1, float(cfg["screensaver_interval"]))
         if cfg.get("screensaver_bar") in render.SCREENSAVER_BARS:
@@ -354,11 +354,11 @@ class Mockup:
         saver = self.screensaver
         remaining = None
         if self.screensaver_enabled and saver.phase is not None:
-            length = saver.interval if saver.phase == screensaver.PICTURE else saver.idle_seconds
+            length = saver.interval if saver.phase == screensaver.PICTURE else saver.weather_interval
             remaining = max(0, round(saver.started + length - time.monotonic()))
         return {
             "enabled": self.screensaver_enabled,
-            "idle": saver.idle_seconds,
+            "weather": saver.weather_interval,
             "interval": saver.interval,
             "bar": self.screensaver_bar,
             "fit": self.screensaver_fit,

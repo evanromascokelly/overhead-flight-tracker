@@ -3,7 +3,7 @@
 With SCREENSAVER_ENABLED, the idle screen alternates between the usual
 clock + weather screen and a full-screen picture:
 
-    weather (SCREENSAVER_IDLE_MINUTES) -> picture (SCREENSAVER_INTERVAL s)
+    weather (SCREENSAVER_WEATHER_INTERVAL s) -> picture (SCREENSAVER_INTERVAL s)
     -> weather -> next picture -> ...
 
 - Flights appearing interrupt at once (the flights screen as usual); going
@@ -12,7 +12,7 @@ clock + weather screen and a full-screen picture:
 - Pictures are shown in a shuffled order without repeats until all have
   been shown, then reshuffled. Pictures added to the folder are picked up on
   the next reshuffle.
-- SCREENSAVER_IDLE_MINUTES = 0 shows pictures back to back.
+- SCREENSAVER_WEATHER_INTERVAL = 0 shows pictures back to back.
 
 Pictures come from SCREENSAVER_DIR (assets/screensaver/ by default; see
 the README there for public-domain sources). Each one is converted once and
@@ -268,14 +268,14 @@ WEATHER, PICTURE = "weather", "picture"
 class Screensaver:
     """Decides, every frame, whether the idle screen shows a picture.
 
-    idle_seconds: how long the weather screen shows between pictures
+    weather_interval: how long the weather screen shows between pictures
     interval:     how long each picture shows
     clock:        monotonic seconds (injectable for tests)
     """
 
-    def __init__(self, library, idle_seconds=300, interval=300, clock=time.monotonic, rng=None):
+    def __init__(self, library, weather_interval=300, interval=300, clock=time.monotonic, rng=None):
         self.library = library
-        self.idle_seconds = idle_seconds
+        self.weather_interval = weather_interval
         self.interval = interval
         self.clock = clock
         self.rng = rng or random.Random()
@@ -303,10 +303,10 @@ class Screensaver:
             if self.phase == PICTURE:
                 self._enter(WEATHER, now)
             return None
-        if self.phase == WEATHER and now - self.started >= self.idle_seconds:
+        if self.phase == WEATHER and now - self.started >= self.weather_interval:
             self._show_next(now)
         elif self.phase == PICTURE and now - self.started >= self.interval:
-            if self.idle_seconds <= 0:
+            if self.weather_interval <= 0:
                 self._show_next(now)
             else:
                 self._enter(WEATHER, now)
@@ -325,7 +325,7 @@ class Screensaver:
     def _show_next(self, now):
         picture = self._next()
         if picture is None:
-            self._enter(WEATHER, now)  # nothing usable: try again after idle_seconds
+            self._enter(WEATHER, now)  # nothing usable: try again after weather_interval
             return
         self.current = picture
         self.shown += 1
@@ -357,5 +357,5 @@ def from_settings(settings, size, clock=time.monotonic):
     if not settings.SCREENSAVER_ENABLED:
         return None
     library = Library(resolve_dir(settings.SCREENSAVER_DIR), size, settings.SCREENSAVER_FIT)
-    return Screensaver(library, idle_seconds=settings.SCREENSAVER_IDLE_MINUTES * 60,
+    return Screensaver(library, weather_interval=settings.SCREENSAVER_WEATHER_INTERVAL,
                        interval=settings.SCREENSAVER_INTERVAL, clock=clock)

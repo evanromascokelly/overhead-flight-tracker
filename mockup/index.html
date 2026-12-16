@@ -117,7 +117,7 @@
     </div>
     <div class="row">
       <label>Weather for
-        <select id="ssIdle">
+        <select id="ssWeather">
           <option value="0">0 s</option><option value="10">10 s</option><option value="30">30 s</option>
           <option value="60">1 min</option><option value="300">5 min</option>
         </select></label>
@@ -307,7 +307,7 @@ function renderPanel() {
 
   const ss = s.screensaver;
   $("ssOn").checked = ss.enabled;
-  for (const [id, value] of [["ssIdle", ss.idle], ["ssInterval", ss.interval]]) {
+  for (const [id, value] of [["ssWeather", ss.weather], ["ssInterval", ss.interval]]) {
     const sel = $(id);
     if (![...sel.options].some((o) => +o.value === value)) sel.add(new Option(`${value} s`, value));
     sel.value = String(value);
@@ -354,7 +354,7 @@ $("bday").onkeydown = (e) => { if (e.key === "Enter") $("bdayShow").click(); };
 $("tick").onclick = () => { nextTick = Date.now() + $("interval").value * 1000; api("/api/tick", {}).then(apply); };
 $("ssOn").onchange = (e) => api("/api/config", {screensaver: e.target.checked}).then(apply);
 $("ssNext").onclick = () => api("/api/config", {screensaver_next: true}).then(apply);
-$("ssIdle").onchange = (e) => api("/api/config", {screensaver_idle: +e.target.value}).then(apply);
+$("ssWeather").onchange = (e) => api("/api/config", {screensaver_weather: +e.target.value}).then(apply);
 $("ssInterval").onchange = (e) => api("/api/config", {screensaver_interval: +e.target.value}).then(apply);
 $("fullEvery").onchange = (e) => api("/api/config", {full_every: +e.target.value}).then(apply);
 $("forceFull").onclick = () => api("/api/config", {force_full: true}).then(apply);

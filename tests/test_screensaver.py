@@ -175,7 +175,7 @@ class StubLibrary:
 
 def saver(names=("a", "b", "c"), idle=300, interval=300, bad=(), seed=0):
     t = {"now": 0.0}
-    s = Screensaver(StubLibrary(names, bad), idle_seconds=idle, interval=interval,
+    s = Screensaver(StubLibrary(names, bad), weather_interval=idle, interval=interval,
                     clock=lambda: t["now"], rng=random.Random(seed))
     return s, t
 
@@ -346,7 +346,7 @@ def test_policy_full_on_new_picture_partial_within_one():
 
 
 def app_with_saver(clock, folder, source=None, banner=None, idle=300, interval=300):
-    saver_ = Screensaver(library(folder), idle_seconds=idle, interval=interval,
+    saver_ = Screensaver(library(folder), weather_interval=idle, interval=interval,
                          clock=clock.monotonic, rng=random.Random(1))
     renders = []
     a, screen = make_app(clock, source or FakeSource(auto=[]), renders=renders,

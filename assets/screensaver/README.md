@@ -8,7 +8,7 @@ Turn it on in `config.py`:
 
 ```python
 SCREENSAVER_ENABLED = True
-SCREENSAVER_IDLE_MINUTES = 5   # clock + weather screen between pictures (0 = pictures only)
+SCREENSAVER_WEATHER_INTERVAL = 300  # seconds of clock + weather between pictures (0 = pictures only)
 SCREENSAVER_INTERVAL = 300     # seconds each picture shows
 SCREENSAVER_FIT = "cover"      # "cover" fills the screen (crops the centre); "contain" shows it all
 SCREENSAVER_BAR = "bottom"     # the clock bar: "bottom" or "top"
@@ -16,7 +16,7 @@ SCREENSAVER_DIR = "assets/screensaver"  # this folder; relative to the repo root
 ```
 
 While no flights are overhead, the screen alternates: the usual clock and
-weather for `SCREENSAVER_IDLE_MINUTES`, then a picture for
+weather for `SCREENSAVER_WEATHER_INTERVAL` seconds, then a picture for
 `SCREENSAVER_INTERVAL` seconds, then the weather again, then the next
 picture. Pictures come in a shuffled order without repeats until all have
 been shown. A flight appearing switches to the flights screen at once;

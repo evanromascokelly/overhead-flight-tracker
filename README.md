@@ -151,7 +151,9 @@ What it changes (the header of the script has the details and options):
   `tailscale ssh` doesn't use OpenSSH: its access follows your tailnet
   policy.
 - **Kernel and network:** no IP forwarding, redirects or source routing;
-  unused protocols and USB storage can't load; `/dev/shm` noexec.
+  unused network protocols can't load; `/dev/shm` noexec. (USB storage
+  is built into the Pi's kernel and can't be blocked this way; physical
+  access is out of scope anyway, see below.)
 - **Less running:** Bluetooth and avahi (mDNS, `<host>.local`) off
   (`KEEP_BLUETOOTH=1`, `KEEP_AVAHI=1` to keep them).
 - **Smaller things:** `su` limited to the sudo group, persistent journal

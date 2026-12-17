@@ -28,7 +28,7 @@
 #   1. sysctl: no forwarding, no redirects or source routes, strict reverse
 #      path filter, no IPv6 router advertisements in the kernel, kernel
 #      pointer/dmesg restrictions
-#   2. kernel modules: dccp, sctp, rds, tipc and usb-storage can't load
+#   2. kernel modules: unused protocols dccp, sctp, rds and tipc can't load
 #   3. removes telnet/ftp/rsh clients if present
 #   4. cron file permissions; login banners without OS details
 #   5. su only for the sudo group; sudo always uses a pty
@@ -80,7 +80,8 @@ write_file() {
         return 1
     fi
     backup "$path"
-    install -m "$mode" -o root -g root "$tmp" "$path"
+    # Callers use `|| true` or `if`, which turns set -e off in here: check.
+    install -m "$mode" -o root -g root "$tmp" "$path" || die "could not write $path"
     rm -f "$tmp"
     echo "wrote $path"
 }
@@ -123,6 +124,11 @@ id "$TARGET_USER" >/dev/null 2>&1 || die "user '$TARGET_USER' does not exist"
 [[ "$REBOOT_TIME" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]] \
     || die "REBOOT_TIME must be HH:MM (24-hour), got '$REBOOT_TIME'"
 command -v sshd >/dev/null || die "openssh-server is not installed"
+# The ports sshd listens on (from ListenAddress, which sshd -T always lists
+# with a port, so a Port or ListenAddress other than 22 is followed).
+mapfile -t SSH_PORTS < <(sshd -T 2>/dev/null \
+    | awk '$1 == "listenaddress" {n = split($2, a, ":"); print a[n]}' | sort -un)
+[ "${#SSH_PORTS[@]}" -gt 0 ] || SSH_PORTS=(22)
 
 if [ "$ALLOW_LAN_SSH" != 1 ]; then
     # After the firewall step only Tailscale reaches the Pi: make sure it works.
@@ -135,7 +141,9 @@ if [ "$ALLOW_LAN_SSH" != 1 ]; then
     # Refuse if any open SSH session to this Pi came in over the LAN: that's
     # probably the one running this script, and the next one would be blocked.
     # (`tailscale ssh` sessions are handled inside tailscaled and don't show.)
-    lan_peers="$(ss -Htn state established '( sport = :22 )' 2>/dev/null \
+    port_filter="$(printf 'sport = :%s or ' "${SSH_PORTS[@]}")"
+    port_filter="( ${port_filter% or } )"
+    lan_peers="$(ss -Htn state established "$port_filter" 2>/dev/null \
         | awk '{print $4}' | sed -E 's/^\[?(.*)\]?:[0-9]+$/\1/; s/\]$//' || true)"
     for peer in $lan_peers; do
         if ! is_tailscale_ip "$peer"; then
@@ -150,7 +158,8 @@ fi
 # is `tailscale ssh`: go on only if that's how this session came in (so it's
 # shown to work), or if asked to.
 TARGET_HOME="$(getent passwd "$TARGET_USER" | cut -d: -f6)"
-if ! grep -Eqs '^[[:space:]]*(ssh-|ecdsa-|sk-)' "$TARGET_HOME/.ssh/authorized_keys"; then
+# A key line: optional options (from="...", etc.), then the key type and key.
+if ! grep -Eqs '^[^#]*(^|[[:space:]])(ssh-|ecdsa-|sk-)[^[:space:]]+[[:space:]]+AAAA' "$TARGET_HOME/.ssh/authorized_keys"; then
     if in_tailscale_ssh; then
         warn "$TARGET_USER has no SSH keys: after this, only 'tailscale ssh' logs in (as now)"
     elif [ "$NO_SSH_KEYS_OK" = 1 ]; then
@@ -213,23 +222,23 @@ systemctl restart systemd-sysctl.service
 
 # ---------------------------------------------------------------- 2. modules
 say "2. kernel modules"
-# usb-storage: the Pi's USB port can't mount a USB stick afterwards.
+# Not usb-storage: the Raspberry Pi kernel has it built in
+# (CONFIG_USB_STORAGE=y), so modprobe rules can't block it.
 write_file /etc/modprobe.d/hardening.conf 644 <<'EOF' || true
-# Written by deploy/harden.sh: unused protocols and USB storage can't load.
+# Written by deploy/harden.sh: unused network protocols can't load.
 install dccp /bin/false
 install sctp /bin/false
 install rds /bin/false
 install tipc /bin/false
-install usb-storage /bin/false
 blacklist dccp
 blacklist sctp
 blacklist rds
 blacklist tipc
-blacklist usb-storage
 EOF
-# The file stops future loads; unload any that are loaded now.
-for mod in dccp sctp rds tipc usb_storage; do
-    if [ -d "/sys/module/$mod" ]; then
+# The file stops future loads; unload any that are loaded now. (Only loadable
+# modules have an initstate; a built-in one can't be unloaded or blocked.)
+for mod in dccp sctp rds tipc; do
+    if [ -e "/sys/module/$mod/initstate" ]; then
         if modprobe -r "$mod" 2>/dev/null; then
             echo "unloaded $mod"
         else
@@ -293,6 +302,11 @@ say "6. OpenSSH server"
 grep -Eq '^[[:space:]]*Include[[:space:]]+/etc/ssh/sshd_config\.d/\*\.conf' /etc/ssh/sshd_config \
     || die "/etc/ssh/sshd_config doesn't include sshd_config.d/*.conf: add the settings by hand"
 SSHD_DROPIN=/etc/ssh/sshd_config.d/10-hardening.conf
+# Valid before we touch it, so a failure after writing is down to our file.
+sshd -t || die "sshd's configuration is already invalid (see sshd -t above): fix it first"
+SSHD_PREV="$(mktemp)"
+had_prev=0
+if [ -e "$SSHD_DROPIN" ]; then cp -a "$SSHD_DROPIN" "$SSHD_PREV" && had_prev=1; fi
 write_file "$SSHD_DROPIN" 644 <<EOF || true
 # Written by deploy/harden.sh.
 PermitRootLogin no
@@ -316,9 +330,15 @@ PermitUserEnvironment no
 Banner /etc/issue.net
 EOF
 if ! sshd -t; then
-    mv -f "$SSHD_DROPIN" "$SSHD_DROPIN.rejected"
-    die "sshd rejected the settings (moved to $SSHD_DROPIN.rejected); sshd not reloaded"
+    cp -f "$SSHD_DROPIN" "$SSHD_DROPIN.rejected"
+    if [ "$had_prev" = 1 ]; then
+        cp -a "$SSHD_PREV" "$SSHD_DROPIN"   # keep the last good hardening in force
+    else
+        rm -f "$SSHD_DROPIN"
+    fi
+    die "sshd rejected the new settings (saved as $SSHD_DROPIN.rejected); previous ones kept, sshd not reloaded"
 fi
+rm -f "$SSHD_PREV"
 systemctl try-reload-or-restart ssh.service
 effective="$(sshd -T 2>/dev/null || true)"
 [ -n "$effective" ] || warn "could not read sshd's effective settings (sshd -T)"
@@ -431,35 +451,51 @@ echo "test it with: sudo unattended-upgrade --dry-run --debug"
 # ---------------------------------------------------------------- 11. firewall
 say "11. firewall (ufw)"
 DEBIAN_FRONTEND=noninteractive apt-get install -y ufw
-# Rules this script adds all carry one of these comments. Any other rule (an
-# earlier `ufw allow ssh`, say) would keep a LAN port open, so if there is one,
-# reset ufw to its defaults (it keeps a copy of the old rules, *.rules.<date>,
-# in /etc/ufw) and add ours again. Runs only when such a rule exists.
-foreign="$(ufw show added 2>/dev/null | sed 1d \
-    | grep -vx '(None)' \
-    | grep -vE "comment '(Tailscale|Tailscale direct connections|SSH from the LAN)'\$" || true)"
+# The exact rules wanted, as `ufw show added` prints them. Any other rule (an
+# earlier `ufw allow ssh`, or LAN SSH from a run with ALLOW_LAN_SSH=1) would
+# keep a LAN port open, so if there is one, reset ufw to its defaults (it
+# keeps a copy of the old rules, *.rules.<date>, in /etc/ufw) and add these
+# again. The reset only runs when such a rule exists.
+# Each rule: its ufw arguments (split on spaces) and its comment.
+ufw_rules=("allow in on tailscale0" "allow 41641/udp")
+ufw_comments=("Tailscale" "Tailscale direct connections")
+if [ "$ALLOW_LAN_SSH" = 1 ]; then
+    for port in "${SSH_PORTS[@]}"; do
+        ufw_rules+=("limit $port/tcp")
+        ufw_comments+=("SSH from the LAN")
+    done
+fi
+wanted=()
+for i in "${!ufw_rules[@]}"; do
+    wanted+=("ufw ${ufw_rules[$i]} comment '${ufw_comments[$i]}'")
+done
+foreign="$(ufw show added 2>/dev/null | sed 1d | grep -vx '(None)' \
+    | grep -vxF -f <(printf '%s\n' "${wanted[@]}") || true)"
 if [ -n "$foreign" ]; then
-    warn "removing firewall rules this script didn't add:"
-    printf '    %s\n' "$foreign" >&2
+    warn "removing firewall rules this script doesn't want:"
+    while IFS= read -r line; do printf '    %s\n' "$line" >&2; done <<<"$foreign"
     ufw --force reset
 fi
 ufw default deny incoming
 ufw default allow outgoing
-ufw allow in on tailscale0 comment 'Tailscale'
-ufw allow 41641/udp comment 'Tailscale direct connections'
-if [ "$ALLOW_LAN_SSH" = 1 ]; then
-    ufw limit 22/tcp comment 'SSH from the LAN'
-else
-    # Removes the rule an earlier run with ALLOW_LAN_SSH=1 added (if any).
-    ufw --force delete limit 22/tcp >/dev/null 2>&1 || true
-fi
+for i in "${!ufw_rules[@]}"; do
+    # shellcheck disable=SC2086  # the arguments are meant to split
+    ufw ${ufw_rules[$i]} comment "${ufw_comments[$i]}"
+done
 ufw --force enable
 ufw status verbose
 
 # ---------------------------------------------------------------- report
 say "done"
 # Anyone who can run code as a user with passwordless sudo is root.
-nopasswd="$(grep -rlsE '^[^#]*NOPASSWD' /etc/sudoers /etc/sudoers.d/ 2>/dev/null | grep -v "$BACKUP_SUFFIX" || true)"
+# sudo skips files in sudoers.d whose names contain '.' or end in '~'.
+sudoers_files=(/etc/sudoers)
+for f in /etc/sudoers.d/*; do
+    name="${f##*/}"
+    [[ "$name" == *.* || "$name" == *~ ]] && continue
+    [ -f "$f" ] && sudoers_files+=("$f")
+done
+nopasswd="$(grep -lsE '^[^#]*NOPASSWD' "${sudoers_files[@]}" || true)"
 if [ -n "$nopasswd" ]; then
     warn "passwordless sudo is granted in: $(echo "$nopasswd" | tr '\n' ' ')"
     warn "Any process running as such a user (including the flight tracker, if it"

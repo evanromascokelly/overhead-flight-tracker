@@ -373,11 +373,17 @@ The Waveshare e-Paper driver in `eink/waveshare_epd/` is Waveshare's (MIT
 license, see the file headers); the Inter typeface in `fonts/inter/` is
 under the SIL Open Font License (`fonts/inter/LICENSE-Inter.txt`).
 
-### License Update
+### License
 
-As of April 2025, Flight Tracker is released under the GNU General Public License v3.0
+Since April 2025, Colin Waddell's FlightTracker has been released under the
+GNU General Public License v3.0, and this fork is released under the same
+license (see `LICENSE`).
 
-You’re welcome to use, modify, and share the code—just keep it under the same license and include
-proper attribution (retain my copyright and license notice). See LICENSE for details.
+You're welcome to use, modify and share the code: keep it under the same
+license and keep the copyright and license notices, including Colin Waddell's.
 
-[I had to add this license as folks have started selling these online as their own with zero attribution](https://colinwaddell.com/articles/flight-radar-ripoff). Open-source projects like this are our CVs: they show peers and potential employers what we can do. Passing off someone else’s work as your own robs us of our chance to promote ourselves.
+Colin added the license because people had started
+[selling copies of his tracker online as their own, with no attribution](https://colinwaddell.com/articles/flight-radar-ripoff).
+As he puts it, open-source projects like this are their authors' CVs: they show
+peers and potential employers what those authors can do, and passing someone
+else's work off as your own takes that chance away from them.

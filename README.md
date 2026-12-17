@@ -141,8 +141,9 @@ sudo reboot
 What it changes (the header of the script has the details and options):
 
 - **Firewall (ufw):** all inbound traffic dropped except Tailscale; outbound
-  allowed. Existing ufw rules the script didn't add are removed (a copy is
-  kept in `/etc/ufw`).
+  allowed. If ufw has any other rules, the script resets it, which also
+  restores ufw's `before.rules` and `after.rules` to their defaults (dated
+  copies are kept in `/etc/ufw`).
 - **Automatic updates:** `unattended-upgrades` for Debian security updates,
   the Raspberry Pi archive (kernel and firmware) and Tailscale, rebooting
   at 04:00 when an update needs it (`REBOOT_TIME=HH:MM` to change). The

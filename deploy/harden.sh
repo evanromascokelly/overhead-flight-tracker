@@ -16,7 +16,7 @@
 # Options (environment variables):
 #   TARGET_USER=name     required: the admin user, the only one sshd accepts;
 #                        must exist, not be root, and be in the sudo group
-#   ALLOW_LAN_SSH=1      also allow SSH (port 22) in from the LAN, and skip the
+#   ALLOW_LAN_SSH=1      also allow SSH (sshd's ports) in from the LAN, and skip the
 #                        Tailscale checks: for a Pi without Tailscale
 #   NO_SSH_KEYS_OK=1     run even though TARGET_USER has no SSH keys and this
 #                        isn't a `tailscale ssh` session (see pre-flight)
@@ -126,14 +126,26 @@ id "$TARGET_USER" >/dev/null 2>&1 || die "user '$TARGET_USER' does not exist"
 command -v sshd >/dev/null || die "openssh-server is not installed"
 # The ports sshd listens on (from ListenAddress, which sshd -T always lists
 # with a port, so a Port or ListenAddress other than 22 is followed).
-mapfile -t SSH_PORTS < <(sshd -T 2>/dev/null \
-    | awk '$1 == "listenaddress" {n = split($2, a, ":"); print a[n]}' | sort -un)
+sshd_settings="$(sshd -T)" || die "sshd's configuration is invalid (see sshd -T above): fix it first"
+mapfile -t SSH_PORTS < <(awk '$1 == "listenaddress" {n = split($2, a, ":"); print a[n]}' \
+    <<<"$sshd_settings" | sort -un)
 [ "${#SSH_PORTS[@]}" -gt 0 ] || SSH_PORTS=(22)
+if systemctl is-enabled --quiet ssh.socket 2>/dev/null; then
+    die "sshd is socket-activated (ssh.socket): its ports come from the socket unit,
+       which this script doesn't read. Switch to ssh.service first:
+       sudo systemctl disable --now ssh.socket && sudo systemctl enable --now ssh.service"
+fi
 
 if [ "$ALLOW_LAN_SSH" != 1 ]; then
     # After the firewall step only Tailscale reaches the Pi: make sure it works.
     command -v tailscale >/dev/null || die "Tailscale is not installed. Install it first, or set ALLOW_LAN_SSH=1."
     ip link show tailscale0 >/dev/null 2>&1 || die "interface tailscale0 is missing: is tailscaled running?"
+    # Connected, not just configured: after `tailscale down` or with an expired
+    # key the interface and address can remain while nothing gets through.
+    ts_json="$(tailscale status --json 2>/dev/null)" \
+        || die "'tailscale status' failed: is Tailscale up? (sudo tailscale up)"
+    grep -Eq '"BackendState": *"Running"' <<<"$ts_json" \
+        || die "Tailscale isn't running (BackendState: $(grep -oE '"BackendState": *"[^"]*"' <<<"$ts_json" | cut -d'"' -f4)): run 'sudo tailscale up'"
     TS_IP="$(tailscale ip -4 2>/dev/null | head -n1 || true)"
     [ -n "$TS_IP" ] || die "Tailscale has no address: run 'sudo tailscale up' first"
     echo "Tailscale is up: $TS_IP"
@@ -143,8 +155,10 @@ if [ "$ALLOW_LAN_SSH" != 1 ]; then
     # (`tailscale ssh` sessions are handled inside tailscaled and don't show.)
     port_filter="$(printf 'sport = :%s or ' "${SSH_PORTS[@]}")"
     port_filter="( ${port_filter% or } )"
-    lan_peers="$(ss -Htn state established "$port_filter" 2>/dev/null \
-        | awk '{print $4}' | sed -E 's/^\[?(.*)\]?:[0-9]+$/\1/; s/\]$//' || true)"
+    # A failing ss must stop the script, not look like "no sessions".
+    sessions="$(ss -Htn state established "$port_filter")" \
+        || die "could not list SSH sessions (ss); refusing to go on"
+    lan_peers="$(awk '{print $4}' <<<"$sessions" | sed -E 's/^\[?(.*)\]?:[0-9]+$/\1/; s/\]$//')"
     for peer in $lan_peers; do
         if ! is_tailscale_ip "$peer"; then
             die "an SSH session is connected from $peer, not over Tailscale.
@@ -270,7 +284,7 @@ for d in /etc/cron.d /etc/cron.hourly /etc/cron.daily /etc/cron.weekly /etc/cron
 done
 BANNER='Authorized access only. Activity on this system may be logged.'
 for f in /etc/issue /etc/issue.net /etc/motd; do
-    printf '%s\n' "$BANNER" | write_file "$f" 644 || true
+    write_file "$f" 644 <<<"$BANNER" || true
 done
 
 # ---------------------------------------------------------------- 5. su, sudo
@@ -299,6 +313,9 @@ say "6. OpenSSH server"
 # over the 50-cloud-init.conf Raspberry Pi Imager may write.
 # This applies to OpenSSH only: `tailscale ssh` is served by tailscaled and
 # follows the "ssh" rules of your tailnet policy instead.
+# MaxAuthTries 4 (CIS): every key your SSH agent offers counts as a try, so
+# with more than 3 keys loaded the right one may never be reached ("Too many
+# authentication failures"). Connect with -o IdentitiesOnly=yes -i <key>.
 grep -Eq '^[[:space:]]*Include[[:space:]]+/etc/ssh/sshd_config\.d/\*\.conf' /etc/ssh/sshd_config \
     || die "/etc/ssh/sshd_config doesn't include sshd_config.d/*.conf: add the settings by hand"
 SSHD_DROPIN=/etc/ssh/sshd_config.d/10-hardening.conf
@@ -429,7 +446,9 @@ for host in archive.raspberrypi.com pkgs.tailscale.com; do
         warn "no apt source for $host found: its packages won't update automatically"
     fi
 done
-{
+# Built first, then passed as a here-string, not a pipe: in a pipe write_file
+# would run in a subshell, and its die would only end that subshell.
+uu_conf="$(
     echo '// Written by deploy/harden.sh. Adds to 50unattended-upgrades, and'
     echo '// overrides 20auto-upgrades (later files win).'
     echo 'APT::Periodic::Update-Package-Lists "1";'
@@ -444,7 +463,8 @@ done
     echo 'Unattended-Upgrade::Remove-Unused-Dependencies "true";'
     echo 'Unattended-Upgrade::Automatic-Reboot "true";'
     printf 'Unattended-Upgrade::Automatic-Reboot-Time "%s";\n' "$REBOOT_TIME"
-} | write_file /etc/apt/apt.conf.d/52unattended-upgrades-hardening 644 || true
+)"
+write_file /etc/apt/apt.conf.d/52unattended-upgrades-hardening 644 <<<"$uu_conf" || true
 systemctl enable --now apt-daily.timer apt-daily-upgrade.timer >/dev/null 2>&1 || true
 echo "test it with: sudo unattended-upgrade --dry-run --debug"
 

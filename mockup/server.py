@@ -2,7 +2,7 @@
 
 Run from the repo root:
 
-    python -m mockup.server [--port 8080] [--home LAT,LON]
+    python -m mockup.server [--port 8080] [--home LAT,LON] [--host ADDR] [--allow-host NAME]
 
 then open http://localhost:8080. The page shows exactly the 1-bit frames the
 real panel would receive, rendered by the eink package from either simulated
@@ -14,8 +14,8 @@ provider (utilities/weather.py) for the home point, rounded to ~1 km.
 Frames go through the same refresh policy as the real panel
 (eink.refresh.RefreshPolicy) into an in-memory backend: a frame is only
 "pushed" when its pixels change; a push is a full refresh (with flicker) on
-startup, when switching between flights and idle, after N partial refreshes
-or hourly, and a partial refresh of the changed (8-px snapped) box otherwise.
+startup, when switching between flights, idle and the screensaver, on each
+new screensaver picture, after N partial refreshes or hourly, and a partial refresh of the changed (8-px snapped) box otherwise.
 """
 
 import argparse
@@ -179,7 +179,11 @@ class Mockup:
     def tick(self):
         if self.source in LIVE_SOURCES:
             if self.overhead is None:
-                self._make_overhead()
+                try:
+                    self._make_overhead()
+                except Exception as e:  # e.g. FlightRadarAPI not installed
+                    self.live_error = f"{type(e).__name__}: {e}"
+                    return
             self.overhead.grab_data()  # no-op if a grab is already running
         else:
             self.sim.step()
@@ -389,6 +393,7 @@ class Mockup:
             "units": self.units,
             "marks": self.marks,
             "birthday_preview": ", ".join(self.birthday_preview),
+            "banner_seconds": self.birthday_banner.duration,
             "number_font": self.number_font,
             "number_fonts": {k: v[0] for k, v in NUMBER_FONTS.items()},
             "source": self.source,

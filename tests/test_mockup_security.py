@@ -90,3 +90,18 @@ def test_untrusted_post_refused(monkeypatch, headers):
 def test_get_with_foreign_host_refused(monkeypatch):
     status, _ = request(monkeypatch, "GET", {"Host": "rebind.example:8080"})
     assert status == 403
+
+
+def test_live_source_that_cant_start_is_shown(monkeypatch):
+    """E.g. FlightRadarAPI not installed: an error in the page, not a crash."""
+    mockup = server.Mockup()
+
+    def missing():
+        raise ModuleNotFoundError("No module named 'FlightRadarAPI'")
+
+    monkeypatch.setattr(mockup, "_make_overhead", missing)
+    mockup.configure({"source": "live"})
+    mockup.tick()
+    state = mockup.state()
+    assert "FlightRadarAPI" in state["live_error"]
+    assert state["banner_seconds"] == mockup.birthday_banner.duration

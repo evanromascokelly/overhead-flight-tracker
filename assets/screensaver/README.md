@@ -39,8 +39,9 @@ Without a `.txt`, the caption is the file name tidied up:
 `boeing_747-400_on_final.jpg` shows as "Boeing 747-400 on final".
 
 Pictures are converted once (in the background at startup, or when first
-shown) to greyscale, scaled and cropped to 800×428, contrast-stretched,
-lightly sharpened and dithered to black and white (Floyd–Steinberg). A file
+shown) to greyscale, scaled to 800×428 (cropped for `cover`, letterboxed on
+white for `contain`), contrast-stretched, lightly sharpened and dithered to
+black and white (Floyd–Steinberg). A file
 that can't be read, or is over 50 megapixels, is skipped with a warning in
 the log. Dithering suits line art, silhouettes and high-contrast photos best;
 busy, low-contrast photos turn to mush. Try them in the mockup first (Fill /

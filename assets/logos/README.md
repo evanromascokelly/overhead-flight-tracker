@@ -44,7 +44,7 @@ ICON_OVERRIDES = {
 1. Start from a square image of the mark, at least 128 x 128 px (PNG,
    transparency is fine; it's put on white).
 2. Make it black on white yourself if you can: the display has no grey, and
-   the converter turns every pixel lighter than 200/255 white and the rest
+   the converter turns every pixel at 200/255 or lighter white and the rest
    black. Bold shapes that fill most of the square read best; detail below
    ~3 px at 54 px (the list rows) disappears.
 3. Save it as `assets/logos/<ICAO>-icon.png`, e.g. `assets/logos/ASA-icon.png`

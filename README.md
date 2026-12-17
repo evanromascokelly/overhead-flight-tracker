@@ -259,6 +259,8 @@ With `TAR1090_URL` set, FlightRadar24 isn't used at all. `ZONE_HOME`,
 - Airline names and icons come from the callsign prefix (`eink/airlines.py`);
   callsigns without one (e.g. `N4821Q`) are shown as private flights.
 - No rate limits; positions are your receiver's, in real time.
+- Only square icons are downloaded. For `LOGO_STYLE = "wordmark"`, provide
+  your own `assets/logos/<ICAO>.png`, or the airline name is shown.
 
 ## Weather
 
@@ -300,10 +302,10 @@ year. Keep them in `config.py` (git-ignored), not in the code.
 ## Airline logos and icons
 
 Airline marks are trademarks, so no artwork is committed. The tracker
-downloads what it needs the first time it sees an airline and caches it in
-`assets/logos/` (git-ignored): square icons for `LOGO_STYLE = "icon"`,
-FlightRadar24's wordmarks for `"wordmark"`. Without one it draws a black
-tile with the airline code. You can tweak or replace individual icons; see
+downloads them the first time it sees an airline and caches them in
+`assets/logos/` (git-ignored): the square icon, and with FlightRadar24 data
+also FR24's wordmark. Without one it shows a black tile with the airline
+code (`LOGO_STYLE = "icon"`) or the airline's name in bold (`"wordmark"`). You can tweak or replace individual icons; see
 [assets/logos/README.md](assets/logos/README.md).
 
 ## Tests

@@ -8,10 +8,13 @@ your own tar1090 receiver (fetched by `utilities/overhead_fr24.py` /
 Weather is simulated, or live from `utilities/weather.py`.
 
 ```
-python3 -m venv /tmp/mockup-env
-/tmp/mockup-env/bin/pip install -r mockup/requirements.txt
-/tmp/mockup-env/bin/python -m mockup.server      # from the repo root
+python3 -m venv venv
+venv/bin/pip install -r requirements-dev.txt
+venv/bin/python -m mockup.server      # from the repo root
 ```
+
+Pillow alone is enough for simulated data and tar1090; "Live FR24" also
+needs FlightRadarAPI, which `requirements-dev.txt` installs.
 
 Open http://localhost:8080.
 
@@ -74,8 +77,9 @@ Airline marks (switch under "Flights layout"):
 
 - **Square icons** (default): tail/symbol marks fetched once per airline by
   `utilities/airline_icons.py` into `assets/logos/icons/` — Kiwi.com's 128 px
-  set if it has the airline, else Google Flights' 70 px set (a failed
-  download is retried after 6 h). No icon → a black tile with the airline
+  set if it has the airline, else Google Flights' 70 px set (the order can
+  be changed per airline in `eink/icon_overrides.py`; a failed download is
+  retried after `ICON_RETRY_HOURS`, default 6). No icon → a black tile with the airline
   code. Per-airline tweaks (threshold, outline, code tile) live in
   `eink/icon_overrides.py`; override any icon with
   `assets/logos/<ICAO>-icon.png`. Private helicopters (from the type code or

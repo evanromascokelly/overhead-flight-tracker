@@ -27,7 +27,7 @@ ZONE_HOME = {
 # Your home point: flights are sorted by distance from it, and the weather is
 # fetched for it (rounded to 2 decimal places, ~1 km, before it's sent).
 # Latitude, longitude, altitude in km (the altitude is not used).
-LOCATION_HOME = [47.6062, -122.3321, 0.05]
+LOCATION_HOME = [47.6062, -122.3321, 0]
 
 # Flights outside this altitude band (feet) are ignored: the low limit drops
 # aircraft on the ground, the high limit cruising traffic you can't see.

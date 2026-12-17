@@ -108,7 +108,7 @@
       <button id="bdayShow">Preview</button>
       <button id="bdayClear">Clear</button>
     </div>
-    <div class="row" style="color:var(--muted); font-size:12px">Shows for 20 s each time the idle screen appears (Preview replays it). Real birthdays come from BIRTHDAYS in config.py.</div>
+    <div class="row" style="color:var(--muted); font-size:12px">Shows for <span id="bannerSecs">20</span> s each time the idle screen appears (Preview replays it). Real birthdays come from BIRTHDAYS in config.py.</div>
 
     <h2>Screensaver</h2>
     <div class="row">
@@ -273,6 +273,7 @@ function renderPanel() {
   if (document.activeElement !== urlBox) urlBox.value = s.tar1090_url;
   $("simOptions").classList.toggle("hidden", s.source !== "sim");
   const ls = $("liveStatus");
+  $("bannerSecs").textContent = s.banner_seconds;
   ls.classList.toggle("error", !!s.live_error);
   ls.textContent = s.live_error ? `Last fetch failed: ${s.live_error}`
     : s.live_busy ? (s.source === "tar1090" ? "Fetching from the receiver…"

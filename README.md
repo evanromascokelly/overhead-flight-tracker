@@ -127,7 +127,9 @@ effect (KEEP_BLUETOOTH and KEEP_AVAHI only switch things off, never back on).
 **It blocks SSH from the LAN.** Afterwards the Pi only accepts connections
 over [Tailscale](https://tailscale.com/), so set Tailscale up first and run
 the script from a Tailscale session. It refuses to run otherwise. For a Pi
-without Tailscale, add `ALLOW_LAN_SSH=1`.
+without Tailscale, add `ALLOW_LAN_SSH=1`. It also turns off password
+logins, so it stops if your user has no SSH key, unless you're connected
+with `tailscale ssh` (which needs no key).
 
 ```
 tailscale ssh <user>@<pi>          # from your computer
@@ -139,7 +141,8 @@ sudo reboot
 What it changes (the header of the script has the details and options):
 
 - **Firewall (ufw):** all inbound traffic dropped except Tailscale; outbound
-  allowed.
+  allowed. Existing ufw rules the script didn't add are removed (a copy is
+  kept in `/etc/ufw`).
 - **Automatic updates:** `unattended-upgrades` for Debian security updates,
   the Raspberry Pi archive (kernel and firmware) and Tailscale, rebooting
   at 04:00 when an update needs it (`REBOOT_TIME=HH:MM` to change). The

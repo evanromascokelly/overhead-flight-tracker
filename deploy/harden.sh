@@ -18,6 +18,8 @@
 #                        must exist, not be root, and be in the sudo group
 #   ALLOW_LAN_SSH=1      also allow SSH (port 22) in from the LAN, and skip the
 #                        Tailscale checks: for a Pi without Tailscale
+#   NO_SSH_KEYS_OK=1     run even though TARGET_USER has no SSH keys and this
+#                        isn't a `tailscale ssh` session (see pre-flight)
 #   KEEP_BLUETOOTH=1     leave Bluetooth on (default: turned off, at next boot)
 #   KEEP_AVAHI=1         leave mDNS (avahi, name.local) on (default: off)
 #   REBOOT_TIME=HH:MM    when unattended-upgrades may reboot (default 04:00)
@@ -37,7 +39,8 @@
 #  10. unattended-upgrades for Debian security, the Raspberry Pi archive
 #      (kernel and firmware) and Tailscale, with automatic reboots
 #  11. ufw: deny inbound, allow outbound, allow in on tailscale0 and
-#      41641/udp (Tailscale direct connections)
+#      41641/udp (Tailscale direct connections); rules it didn't add (e.g. an
+#      earlier `ufw allow ssh`) are removed with a reset
 #
 # Before changing a file that already exists it keeps a copy next to it, named
 # <file>.pre-harden (only the first time). New settings go in drop-in files
@@ -48,6 +51,7 @@ TARGET_USER="${TARGET_USER:-}"
 ALLOW_LAN_SSH="${ALLOW_LAN_SSH:-0}"
 KEEP_BLUETOOTH="${KEEP_BLUETOOTH:-0}"
 KEEP_AVAHI="${KEEP_AVAHI:-0}"
+NO_SSH_KEYS_OK="${NO_SSH_KEYS_OK:-0}"
 REBOOT_TIME="${REBOOT_TIME:-04:00}"
 
 BACKUP_SUFFIX=.pre-harden
@@ -94,6 +98,19 @@ is_tailscale_ip() {
     return 1
 }
 
+in_tailscale_ssh() {
+    # True if this script runs inside a `tailscale ssh` session: tailscaled
+    # (or its "be-child" helper) is an ancestor process. sudo drops the SSH_*
+    # variables, so the process tree is the reliable sign.
+    local pid=$$ comm
+    while [ "$pid" -gt 1 ] 2>/dev/null; do
+        comm="$(cat "/proc/$pid/comm" 2>/dev/null || true)"
+        [ "$comm" = tailscaled ] && return 0
+        pid="$(awk '/^PPid:/ {print $2}' "/proc/$pid/status" 2>/dev/null || echo 1)"
+    done
+    return 1
+}
+
 # ---------------------------------------------------------------- pre-flight
 say "pre-flight checks"
 export PATH="$PATH:/usr/sbin:/sbin"
@@ -129,10 +146,22 @@ if [ "$ALLOW_LAN_SSH" != 1 ]; then
     done
 fi
 
+# Password logins are turned off below. Without a key, the only way back in
+# is `tailscale ssh`: go on only if that's how this session came in (so it's
+# shown to work), or if asked to.
 TARGET_HOME="$(getent passwd "$TARGET_USER" | cut -d: -f6)"
-if ! [ -s "$TARGET_HOME/.ssh/authorized_keys" ]; then
-    warn "$TARGET_USER has no ~/.ssh/authorized_keys: OpenSSH logins will be impossible"
-    warn "(password logins are turned off). 'tailscale ssh' doesn't need it."
+if ! grep -Eqs '^[[:space:]]*(ssh-|ecdsa-|sk-)' "$TARGET_HOME/.ssh/authorized_keys"; then
+    if in_tailscale_ssh; then
+        warn "$TARGET_USER has no SSH keys: after this, only 'tailscale ssh' logs in (as now)"
+    elif [ "$NO_SSH_KEYS_OK" = 1 ]; then
+        warn "$TARGET_USER has no SSH keys (NO_SSH_KEYS_OK=1): OpenSSH logins will be impossible"
+    else
+        die "$TARGET_USER has no SSH keys in $TARGET_HOME/.ssh/authorized_keys, and this
+       isn't a 'tailscale ssh' session. Password logins are about to be turned
+       off, so you could be locked out. Add a key (ssh-copy-id), or run this
+       from 'tailscale ssh' (needs 'sudo tailscale set --ssh'), or set
+       NO_SSH_KEYS_OK=1 if you're sure another way in works."
+    fi
 fi
 
 # ---------------------------------------------------------------- 1. sysctl
@@ -198,6 +227,17 @@ blacklist rds
 blacklist tipc
 blacklist usb-storage
 EOF
+# The file stops future loads; unload any that are loaded now.
+for mod in dccp sctp rds tipc usb_storage; do
+    if [ -d "/sys/module/$mod" ]; then
+        if modprobe -r "$mod" 2>/dev/null; then
+            echo "unloaded $mod"
+        else
+            warn "$mod is loaded and in use: it stays until the next boot"
+            NEEDS_REBOOT+=("unload $mod")
+        fi
+    fi
+done
 
 # ---------------------------------------------------------------- 3. packages
 say "3. legacy clients"
@@ -391,6 +431,18 @@ echo "test it with: sudo unattended-upgrade --dry-run --debug"
 # ---------------------------------------------------------------- 11. firewall
 say "11. firewall (ufw)"
 DEBIAN_FRONTEND=noninteractive apt-get install -y ufw
+# Rules this script adds all carry one of these comments. Any other rule (an
+# earlier `ufw allow ssh`, say) would keep a LAN port open, so if there is one,
+# reset ufw to its defaults (it keeps a copy of the old rules, *.rules.<date>,
+# in /etc/ufw) and add ours again. Runs only when such a rule exists.
+foreign="$(ufw show added 2>/dev/null | sed 1d \
+    | grep -vx '(None)' \
+    | grep -vE "comment '(Tailscale|Tailscale direct connections|SSH from the LAN)'\$" || true)"
+if [ -n "$foreign" ]; then
+    warn "removing firewall rules this script didn't add:"
+    printf '    %s\n' "$foreign" >&2
+    ufw --force reset
+fi
 ufw default deny incoming
 ufw default allow outgoing
 ufw allow in on tailscale0 comment 'Tailscale'
@@ -407,7 +459,7 @@ ufw status verbose
 # ---------------------------------------------------------------- report
 say "done"
 # Anyone who can run code as a user with passwordless sudo is root.
-nopasswd="$(grep -rlsE 'NOPASSWD' /etc/sudoers /etc/sudoers.d/ 2>/dev/null | grep -v "$BACKUP_SUFFIX" || true)"
+nopasswd="$(grep -rlsE '^[^#]*NOPASSWD' /etc/sudoers /etc/sudoers.d/ 2>/dev/null | grep -v "$BACKUP_SUFFIX" || true)"
 if [ -n "$nopasswd" ]; then
     warn "passwordless sudo is granted in: $(echo "$nopasswd" | tr '\n' ' ')"
     warn "Any process running as such a user (including the flight tracker, if it"

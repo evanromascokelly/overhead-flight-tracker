@@ -4,6 +4,8 @@ import ast
 import os
 import runpy
 
+from utilities.flight_common import zone_box
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -57,6 +59,6 @@ def test_example_runs_and_uses_only_seattle():
     values = runpy.run_path(os.path.join(ROOT, "config.example.py"))
     assert values["WEATHER_LOCATION"] == "Seattle"
     lat, lon = values["LOCATION_HOME"][:2]
-    zone = values["ZONE_HOME"]
+    zone = zone_box(values["ZONE_HOME"], values["LOCATION_HOME"])
     assert zone["br_y"] < lat < zone["tl_y"]
     assert zone["tl_x"] < lon < zone["br_x"]

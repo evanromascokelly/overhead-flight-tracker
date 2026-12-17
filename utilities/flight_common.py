@@ -53,3 +53,75 @@ def slant_distance_km(home, lat, lon, altitude_ft):
 def in_zone(lat, lon, zone):
     """True if the point is inside the bounding box {tl_y, tl_x, br_y, br_x}."""
     return zone["br_y"] <= lat <= zone["tl_y"] and zone["tl_x"] <= lon <= zone["br_x"]
+
+
+MILES_PER_DEGREE_LAT = 69.09  # EARTH_RADIUS_KM / 1.609344 * pi / 180
+CORNER_KEYS = ("tl_y", "tl_x", "br_y", "br_x")
+DEFAULT_ZONE_MILES = 10
+
+
+def zone_box(zone, home=None):
+    """ZONE_HOME, in any of its accepted forms, as {tl_y, tl_x, br_y, br_x}.
+
+    The forms:
+      {"tl_y": .., "tl_x": .., "br_y": .., "br_x": ..}   four corners (degrees)
+      {"center": (lat, lon), "width_mi": .., "height_mi": ..}
+      {"top_left": (lat, lon), "width_mi": .., "height_mi": ..}
+
+    In the miles forms, "center" defaults to home (LOCATION_HOME) and each
+    size to DEFAULT_ZONE_MILES, so {} is a 10 x 10 mi box centred on home.
+    A bad ZONE_HOME raises ValueError naming what's wrong.
+    """
+    if not isinstance(zone, dict):
+        raise ValueError(f"ZONE_HOME must be a dict, not {zone!r}")
+
+    if any(key in zone for key in CORNER_KEYS):
+        missing = [key for key in CORNER_KEYS if key not in zone]
+        extra = sorted(set(zone) - set(CORNER_KEYS))
+        if missing or extra:
+            raise ValueError(
+                f"ZONE_HOME corners need exactly {', '.join(CORNER_KEYS)}"
+                + (f"; missing {', '.join(missing)}" if missing else "")
+                + (f"; unexpected {', '.join(extra)}" if extra else ""))
+        box = {key: float(zone[key]) for key in CORNER_KEYS}
+        if not (box["br_y"] < box["tl_y"] and box["tl_x"] < box["br_x"]):
+            raise ValueError(
+                "ZONE_HOME: the top-left corner must be north-west of the "
+                f"bottom-right one, got {zone!r}")
+        return box
+
+    extra = sorted(set(zone) - {"center", "top_left", "width_mi", "height_mi"})
+    if extra:
+        raise ValueError(f"ZONE_HOME: unexpected {', '.join(extra)}")
+    if "center" in zone and "top_left" in zone:
+        raise ValueError("ZONE_HOME: give either center or top_left, not both")
+
+    width = float(zone.get("width_mi", DEFAULT_ZONE_MILES))
+    height = float(zone.get("height_mi", DEFAULT_ZONE_MILES))
+    if width <= 0 or height <= 0:
+        raise ValueError("ZONE_HOME: width_mi and height_mi must be more than 0")
+
+    d_lat = height / MILES_PER_DEGREE_LAT
+    if "top_left" in zone:
+        top, left = (float(v) for v in zone["top_left"][:2])
+        mid_lat = top - d_lat / 2
+    else:
+        anchor = zone.get("center", home)
+        if anchor is None:
+            raise ValueError("ZONE_HOME: give center or top_left (no home point to centre on)")
+        mid_lat, mid_lon = (float(v) for v in anchor[:2])
+        top = mid_lat + d_lat / 2
+
+    if not -85 <= mid_lat <= 85:
+        raise ValueError(f"ZONE_HOME: latitude {mid_lat} is out of range")
+    # Width is measured along the box's middle latitude.
+    d_lon = width / (MILES_PER_DEGREE_LAT * math.cos(math.radians(mid_lat)))
+    if "top_left" not in zone:
+        left = mid_lon - d_lon / 2
+
+    return {
+        "tl_y": round(top, 5),
+        "tl_x": round(left, 5),
+        "br_y": round(top - d_lat, 5),
+        "br_x": round(left + d_lon, 5),
+    }

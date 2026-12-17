@@ -10,6 +10,8 @@ A setting missing from config.py (or no config.py at all) keeps the default
 below. Modules read settings from here rather than from config directly.
 """
 
+from utilities.flight_common import zone_box
+
 _MISSING = object()
 
 
@@ -48,10 +50,13 @@ FAST_REFRESH_FLIGHTS = _setting("FAST_REFRESH_FLIGHTS", False)  # fast instead o
 
 # --- flight data ----------------------------------------------------------------
 
-# Area searched (only this box is sent to FlightRadar24) and the home point
-# flights are sorted by distance from (never sent anywhere).
-ZONE_HOME = _setting("ZONE_HOME", {"tl_y": 47.68, "tl_x": -122.45, "br_y": 47.54, "br_x": -122.25})
+# The home point flights are sorted by distance from (never sent anywhere),
+# and the area searched (only this box is sent to FlightRadar24). ZONE_HOME
+# is given as four corners or as a size in miles around a centre or from a
+# top-left corner (see zone_box); it's turned into corners here. The default
+# is a 10 x 10 mi box centred on LOCATION_HOME.
 LOCATION_HOME = _setting("LOCATION_HOME", [47.6062, -122.3321, 0])  # lat, lon, (unused)
+ZONE_HOME = zone_box(_setting("ZONE_HOME", {"width_mi": 10, "height_mi": 10}), LOCATION_HOME)
 MIN_ALTITUDE = _setting("MIN_ALTITUDE", 100)  # feet
 MAX_ALTITUDE = _setting("MAX_ALTITUDE", 10000)  # feet
 FETCH_INTERVAL = _setting("FETCH_INTERVAL", 30)  # seconds between flight fetches

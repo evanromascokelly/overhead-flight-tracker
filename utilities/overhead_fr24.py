@@ -13,6 +13,7 @@ from utilities.flight_common import (  # noqa: F401 - re-exported
     clean_field as _clean_field,
     ground_distance_km,
     slant_distance_km,
+    zone_box,
 )
 
 log = logging.getLogger(__name__)
@@ -36,7 +37,7 @@ LOGO_DIR = os.path.join(
 try:
     from config import ZONE_HOME, LOCATION_HOME
 
-    ZONE_DEFAULT = ZONE_HOME
+    ZONE_DEFAULT = zone_box(ZONE_HOME, LOCATION_HOME)
     LOCATION_DEFAULT = LOCATION_HOME
 except (ModuleNotFoundError, NameError, ImportError):
     ZONE_DEFAULT = {"tl_y": 62.61, "tl_x": -13.07, "br_y": 49.71, "br_x": 3.46}

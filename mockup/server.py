@@ -75,9 +75,9 @@ DEFAULT_LOCATION_NAME = "Seattle"
 
 # Your own area, if config.py (git-ignored) defines it, becomes the default.
 try:
-    from config import ZONE_HOME
+    from config import ZONE_HOME  # noqa: F401 (settings has it as corners)
 
-    ZONES = {"home": {"label": "Home (config.py)", "zone": ZONE_HOME}, **ZONES}
+    ZONES = {"home": {"label": "Home (config.py)", "zone": settings.ZONE_HOME}, **ZONES}
 except (ModuleNotFoundError, NameError, ImportError):
     pass
 try:

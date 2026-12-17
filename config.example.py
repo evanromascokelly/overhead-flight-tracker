@@ -13,15 +13,20 @@ The example location is downtown Seattle; replace it with your own.
 
 # --- where you are ------------------------------------------------------------
 
-# The area searched for flights, as a box of latitudes/longitudes (degrees).
-# Only this box is sent to FlightRadar24. The example covers central Seattle;
-# a box a few km across is plenty: flights far outside what you can see from
-# the window just crowd the screen.
+# The area searched for flights. Only this box is sent to FlightRadar24. A box
+# about 10 miles across is plenty: flights far beyond what you can see from
+# the window just crowd the screen. Give it one of three ways:
+#
+#   - a size in miles, centred on LOCATION_HOME (below) unless you add
+#     "center": (lat, lon):
+#         ZONE_HOME = {"width_mi": 10, "height_mi": 10}
+#   - a size in miles from a top-left (north-west) corner:
+#         ZONE_HOME = {"top_left": (47.68, -122.40), "width_mi": 10, "height_mi": 8}
+#   - four corners, latitudes/longitudes in degrees:
+#         ZONE_HOME = {"tl_y": 47.68, "tl_x": -122.45, "br_y": 47.54, "br_x": -122.25}
 ZONE_HOME = {
-    "tl_y": 47.68,  # top-left latitude
-    "tl_x": -122.45,  # top-left longitude
-    "br_y": 47.54,  # bottom-right latitude
-    "br_x": -122.25,  # bottom-right longitude
+    "width_mi": 10,  # east-west
+    "height_mi": 10,  # north-south
 }
 
 # Your home point: flights are sorted by distance from it, and the weather is

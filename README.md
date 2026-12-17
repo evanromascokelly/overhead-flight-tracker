@@ -134,7 +134,7 @@ the full list). The ones to change first:
 
 | Setting | What |
 | --- | --- |
-| `ZONE_HOME` | the box flights are searched in (latitudes/longitudes); only this is sent to FlightRadar24 |
+| `ZONE_HOME` | the box flights are searched in: a size in miles around `LOCATION_HOME` (default 10 × 10), around another centre or from a top-left corner, or four corners in degrees; only this box is sent to FlightRadar24 |
 | `LOCATION_HOME` | your home point: flights are sorted by distance from it, and the weather is for it |
 | `MIN_ALTITUDE`, `MAX_ALTITUDE` | altitude band in feet (drop planes on the ground, or cruising far above) |
 | `WEATHER_LOCATION` | the place name shown with the weather |

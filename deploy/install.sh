@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Set up the e-ink flight tracker on Raspberry Pi OS (Bookworm, 64-bit).
+# Set up the e-ink flight tracker on Raspberry Pi OS (Trixie, 64-bit).
 # Run from the repo root as your normal user (not root):
 #
 #   ./deploy/install.sh
@@ -60,4 +60,6 @@ Done. Next:
      The service starts at boot. Logs: journalctl -u $SERVICE -f
   To test the panel on its own, stop the service first:
      sudo systemctl stop $SERVICE && venv/bin/python -m eink.hwtest
+  Optional, for a Pi on someone's home network: ./deploy/harden.sh
+  (read the 'Harden' section of the README first: it blocks LAN SSH).
 DONE

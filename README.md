@@ -47,7 +47,7 @@ its picture with no power, so the Pi puts it to sleep between updates.
 
 ### 1. The operating system
 
-Flash **Raspberry Pi OS Lite (64-bit)**, based on Debian Bookworm, with
+Flash **Raspberry Pi OS Lite (64-bit)**, based on Debian Trixie, with
 [Raspberry Pi Imager](https://www.raspberrypi.com/software/). In the
 Imager's settings set a user name and password, your Wi-Fi and enable SSH,
 so the Pi is reachable headless. Use the 64-bit OS: every Python package
@@ -107,7 +107,7 @@ sudo systemctl enable flight-tracker
 ### Dependencies
 
 - `requirements.txt`: Pillow and FlightRadarAPI with its dependencies, all
-  pinned. On 64-bit Raspberry Pi OS (aarch64, Python 3.11) every one of
+  pinned. On 64-bit Raspberry Pi OS (aarch64, Python 3.13) every one of
   them, including FlightRadarAPI's `curl_cffi`, installs from a PyPI wheel:
   nothing is compiled on the Zero.
 - The GPIO stack (`spidev`, `gpiozero`, `lgpio`) comes from apt, which is
@@ -115,6 +115,56 @@ sudo systemctl enable flight-tracker
 - On the 32-bit OS PyPI has a `curl_cffi` wheel (armv7l) but none for
   Pillow, cffi or Brotli; pip then has to find them on piwheels or build
   them from source, which is slow (or fails) on a 512 MB Pi. Use 64-bit.
+
+### 4. Harden (optional)
+
+`deploy/harden.sh` locks the Pi down for life on someone's home network. The
+tracker only makes outbound connections, so nothing needs to reach it from
+the LAN. The script is separate from `install.sh`: run it before or after,
+and again later: a second run changes nothing, and changed options take
+effect (KEEP_BLUETOOTH and KEEP_AVAHI only switch things off, never back on).
+
+**It blocks SSH from the LAN.** Afterwards the Pi only accepts connections
+over [Tailscale](https://tailscale.com/), so set Tailscale up first and run
+the script from a Tailscale session. It refuses to run otherwise. For a Pi
+without Tailscale, add `ALLOW_LAN_SSH=1`.
+
+```
+tailscale ssh <user>@<pi>          # from your computer
+cd ~/overhead-flight-tracker
+sudo TARGET_USER="$USER" ./deploy/harden.sh
+sudo reboot
+```
+
+What it changes (the header of the script has the details and options):
+
+- **Firewall (ufw):** all inbound traffic dropped except Tailscale; outbound
+  allowed.
+- **Automatic updates:** `unattended-upgrades` for Debian security updates,
+  the Raspberry Pi archive (kernel and firmware) and Tailscale, rebooting
+  at 04:00 when an update needs it (`REBOOT_TIME=HH:MM` to change). The
+  tracker starts again at boot.
+- **SSH (OpenSSH):** keys only, no root, only `TARGET_USER`, no forwarding.
+  `tailscale ssh` doesn't use OpenSSH: its access follows your tailnet
+  policy.
+- **Kernel and network:** no IP forwarding, redirects or source routing;
+  unused protocols and USB storage can't load; `/dev/shm` noexec.
+- **Less running:** Bluetooth and avahi (mDNS, `<host>.local`) off
+  (`KEEP_BLUETOOTH=1`, `KEEP_AVAHI=1` to keep them).
+- **Smaller things:** `su` limited to the sudo group, persistent journal
+  capped at 100 MB, legacy telnet/ftp clients removed, cron permissions,
+  login banners.
+
+Before changing an existing file it keeps a copy, `<file>.pre-harden`; new
+settings go in drop-in files with `hardening` in the name. Nothing the
+tracker uses is affected: SPI and GPIO are untouched, and the service needs
+no inbound connections.
+
+The script can't protect against someone with the SD card in hand: the
+Wi-Fi password and everything else on it are readable. And if the
+tracker's user has passwordless sudo (the Raspberry Pi OS default for the
+first user), anything that compromised the tracker would be root; the
+script warns about this at the end.
 
 ## Configure
 

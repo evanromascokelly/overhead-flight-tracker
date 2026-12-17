@@ -1,0 +1,141 @@
+{
+  "_note": "Recorded FR24 shape (Seattle area), trimmed and anonymised: made-up registration, positions and times.",
+  "id": "3a000001",
+  "feed": [
+    "A00001",
+    47.6205,
+    -122.3493,
+    5,
+    4200,
+    255,
+    "",
+    "F-KSEA1",
+    "B738",
+    "N500XA",
+    1797393902,
+    "SFO",
+    "SEA",
+    "AS1074",
+    0,
+    -704,
+    "ASA1074",
+    0,
+    "ASA"
+  ],
+  "details": {
+    "identification": {
+      "id": "3a000001",
+      "row": 1000000000,
+      "number": {
+        "default": "AS1074",
+        "alternative": null
+      },
+      "callsign": "ASA1074"
+    },
+    "status": {
+      "live": true,
+      "text": "Estimated- 20:18",
+      "icon": null,
+      "estimated": null,
+      "ambiguous": false
+    },
+    "aircraft": {
+      "model": {
+        "code": "B738",
+        "text": "Boeing 737-890"
+      },
+      "countryId": 236,
+      "registration": "N500XA",
+      "age": null,
+      "msn": null,
+      "images": null,
+      "hex": null
+    },
+    "airline": {
+      "name": "Alaska Airlines",
+      "short": "Alaska Airlines",
+      "code": {
+        "iata": "AS",
+        "icao": "ASA"
+      },
+      "url": "alaska-airlines-asa"
+    },
+    "owner": null,
+    "airport": {
+      "origin": {
+        "name": "San Francisco International Airport",
+        "code": {
+          "iata": "SFO",
+          "icao": "KSFO"
+        },
+        "position": {
+          "latitude": 37.618969,
+          "longitude": -122.374001,
+          "altitude": 13,
+          "country": {
+            "id": 236,
+            "name": "United States",
+            "code": "US",
+            "codeLong": "USA"
+          },
+          "region": {
+            "city": "San Francisco"
+          }
+        },
+        "timezone": {
+          "name": "America/Los_Angeles",
+          "offset": -28800,
+          "offsetHours": "-8:00",
+          "abbr": "PST",
+          "abbrName": "Pacific Standard Time",
+          "isDst": false
+        },
+        "visible": true,
+        "website": null,
+        "info": {
+          "terminal": null,
+          "baggage": null,
+          "gate": null
+        }
+      },
+      "destination": {
+        "name": "Seattle Tacoma International Airport",
+        "code": {
+          "iata": "SEA",
+          "icao": "KSEA"
+        },
+        "position": {
+          "latitude": 47.4482,
+          "longitude": -122.311203,
+          "altitude": 433,
+          "country": {
+            "id": 236,
+            "name": "United States",
+            "code": "US",
+            "codeLong": "USA"
+          },
+          "region": {
+            "city": "Seattle"
+          }
+        },
+        "timezone": {
+          "name": "America/Los_Angeles",
+          "offset": -28800,
+          "offsetHours": "-8:00",
+          "abbr": "PST",
+          "abbrName": "Pacific Standard Time",
+          "isDst": false
+        },
+        "visible": true,
+        "website": null,
+        "info": {
+          "terminal": null,
+          "baggage": null,
+          "gate": null
+        }
+      },
+      "real": null
+    },
+    "trail": []
+  }
+}

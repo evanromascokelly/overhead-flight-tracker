@@ -1,19 +1,29 @@
+# Runtime dependencies of the e-ink flight tracker, pinned.
+#
+# On the Pi the GPIO/SPI stack comes from apt, not pip:
+#   sudo apt install python3-spidev python3-gpiozero python3-lgpio
+# and the virtualenv is created with --system-site-packages so it sees them
+# (see the README). On a laptop (mockup, --dry-run) they aren't needed.
+#
+# Wheels: on 64-bit Raspberry Pi OS (aarch64) every package below installs
+# from a PyPI wheel, including curl_cffi (manylinux2014_aarch64, abi3). The
+# 32-bit OS is not recommended: PyPI has an armv7l wheel for curl_cffi but
+# not for Pillow, cffi or Brotli, which then come from piwheels or build
+# from source.
+
+Pillow==13.0.0
+
+# FlightRadar24 client and its dependencies
+FlightRadarAPI==1.5.1
 beautifulsoup4==4.13.4
-Brotli==1.1.0
+Brotli==1.2.0
 certifi==2025.7.9
 cffi==2.0.0
-charset-normalizer==3.4.2
 curl_cffi==0.15.0
-FlightRadarAPI==1.5.1
-idna==3.10
 markdown-it-py==4.2.0
 mdurl==0.1.2
 pycparser==3.0
 Pygments==2.20.0
-requests==2.32.4
-rgbmatrix==0.0.1
 rich==15.0.0
-RPi.GPIO==0.7.1
 soupsieve==2.7
 typing_extensions==4.14.1
-urllib3==2.5.0

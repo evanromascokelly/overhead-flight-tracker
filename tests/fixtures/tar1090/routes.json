@@ -1,0 +1,45 @@
+{
+  "_note": "adsb.im /api/0/routeset response shape (one entry per requested callsign), written from the API's documented format: the API was not reachable from the build machine. Real airports, made-up flights.",
+  "response": [
+    {
+      "_airport_codes_iata": "SFO-SEA",
+      "_airports": [
+        {"alt_feet": 13, "alt_meters": 4, "countryiso2": "US", "iata": "SFO", "icao": "KSFO",
+         "lat": 37.618999, "location": "San Francisco", "lon": -122.375,
+         "name": "San Francisco International Airport"},
+        {"alt_feet": 433, "alt_meters": 132, "countryiso2": "US", "iata": "SEA", "icao": "KSEA",
+         "lat": 47.449001, "location": "Seattle", "lon": -122.31,
+         "name": "Seattle-Tacoma International Airport"}
+      ],
+      "airline_code": "ASA",
+      "airport_codes": "KSFO-KSEA",
+      "callsign": "ASA1074",
+      "number": "1074",
+      "plausible": 1
+    },
+    {
+      "_airport_codes_iata": "SEA-YVR",
+      "_airports": [
+        {"alt_feet": 433, "alt_meters": 132, "countryiso2": "US", "iata": "SEA", "icao": "KSEA",
+         "lat": 47.449001, "location": "Seattle", "lon": -122.31,
+         "name": "Seattle-Tacoma International Airport"},
+        {"alt_feet": 14, "alt_meters": 4, "countryiso2": "CA", "iata": "YVR", "icao": "CYVR",
+         "lat": 49.193901, "location": "Vancouver", "lon": -123.183998,
+         "name": "Vancouver International Airport"}
+      ],
+      "airline_code": "SKW",
+      "airport_codes": "KSEA-CYVR",
+      "callsign": "SKW3682",
+      "number": "3682",
+      "plausible": 1
+    },
+    {
+      "_airport_codes_iata": "unknown",
+      "airline_code": "QXE",
+      "airport_codes": "unknown",
+      "callsign": "QXE2064",
+      "number": "unknown",
+      "plausible": 0
+    }
+  ]
+}

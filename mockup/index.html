@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Flight Tracker · e-ink mockup</title>
+<style>
+  :root { --paper: #e8e6df; --ink: #1c1c1c; --ui: #2b2b2e; --ui-text: #ececec; --muted: #9a9aa0; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.4 system-ui, sans-serif; background: #17171a; color: var(--ui-text);
+         display: flex; gap: 28px; padding: 28px; align-items: flex-start; flex-wrap: wrap; }
+  .device { background: #f4f4f2; padding: 22px 22px 34px; border-radius: 10px;
+            box-shadow: 0 10px 40px rgba(0,0,0,.5); }
+  .screen { position: relative; width: calc(800px * var(--zoom, 1)); height: calc(480px * var(--zoom, 1));
+            background: #fff; overflow: hidden; outline: 1px solid #ccc; }
+  .screen img { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+  .screen.paper { background: var(--paper); }
+  .screen.paper img { mix-blend-mode: multiply; }
+  .screen.paper img.inverted { mix-blend-mode: normal; }
+  .screen.paper .flash.white { background: var(--paper); }
+  .flash { position: absolute; inset: 0; display: none; }
+  .flash.black { display: block; background: var(--ink); }
+  .flash.white { display: block; background: #fff; }
+  img.inverted { filter: invert(1); }
+  .bbox { position: absolute; border: 2px dashed #e0457b; pointer-events: none; opacity: 0;
+          transition: opacity .8s; }
+  .bbox.show { opacity: 1; transition: none; }
+  .caption { color: #777; font-size: 12px; margin-top: 10px; text-align: center; }
+
+  .panel { width: 330px; background: var(--ui); border-radius: 10px; padding: 18px; }
+  .panel h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted);
+              margin: 18px 0 8px; font-weight: 600; }
+  .panel h2:first-child { margin-top: 0; }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 6px; }
+  button, select { font: inherit; background: #3a3a3f; color: var(--ui-text); border: 1px solid #4a4a50;
+                   border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+  button:hover { background: #46464c; }
+  button.on { background: #e8e6df; color: #111; border-color: #e8e6df; }
+  button.primary { background: #4c6ef5; border-color: #4c6ef5; }
+  label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+  .stat { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; }
+  .stat span:nth-child(odd) { color: var(--muted); }
+  .flights { font: 12px/1.5 ui-monospace, monospace; color: #cfcfd4; white-space: pre; }
+  .tag { display: inline-block; padding: 1px 7px; border-radius: 4px; font-size: 12px; }
+  .tag.full { background: #e0457b; color: #fff; }
+  .tag.partial { background: #3f8f5b; color: #fff; }
+  .tag.fast { background: #c77d1a; color: #fff; }
+  .countdown { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .live-status { color: var(--muted); font-size: 12px; }
+  .live-status.error { color: #ff8a8a; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+  <div>
+    <div class="device">
+      <div class="screen paper" id="screen">
+        <img id="frame" alt="e-ink frame">
+        <div class="flash" id="flash"></div>
+        <div class="bbox" id="bbox"></div>
+      </div>
+    </div>
+    <div class="caption">Waveshare 7.5" e-Paper HAT · 800 × 480 · 1-bit</div>
+  </div>
+
+  <div class="panel">
+    <h2>Flight data</h2>
+    <div class="row" id="sources"></div>
+    <div id="liveOptions">
+      <div class="row" id="tar1090Row">
+        <input id="tar1090Url" placeholder="http://your-receiver/tar1090" style="flex:1; font:inherit; background:#3a3a3f; color:var(--ui-text); border:1px solid #4a4a50; border-radius:6px; padding:5px 8px">
+        <button id="tar1090Set">Use</button>
+      </div>
+      <div class="row" id="zones"></div>
+      <div class="row">Max altitude <span id="maxAlts" class="row" style="margin:0"></span></div>
+      <div class="row live-status" id="liveStatus"></div>
+    </div>
+
+    <h2>Weather</h2>
+    <div class="row" id="weatherSources"></div>
+    <div class="row live-status" id="weatherStatus"></div>
+
+    <h2>Data updates</h2>
+    <div class="row">
+      <button class="primary" id="tick">Fetch now</button>
+      <label><input type="checkbox" id="auto" checked> every
+        <select id="interval">
+          <option value="30">30 s</option>
+          <option value="10">10 s</option>
+          <option value="5">5 s</option>
+        </select></label>
+      <span class="countdown" id="countdown"></span>
+    </div>
+
+    <div id="simOptions">
+      <h2>Simulated flights overhead</h2>
+      <div class="row" id="counts"></div>
+    </div>
+
+    <h2>Flights layout</h2>
+    <div class="row" id="layouts"></div>
+    <div class="row" id="marks"></div>
+    <div class="row" style="color:var(--muted); font-size:12px; margin-top:4px">Altitude / distance font</div>
+    <div class="row" id="numberFonts"></div>
+
+    <h2>Birthday banner</h2>
+    <div class="row">
+      <input id="bday" placeholder="Name(s), comma-separated" style="flex:1; font:inherit; background:#3a3a3f; color:var(--ui-text); border:1px solid #4a4a50; border-radius:6px; padding:5px 8px">
+      <button id="bdayShow">Preview</button>
+      <button id="bdayClear">Clear</button>
+    </div>
+    <div class="row" style="color:var(--muted); font-size:12px">Shows for <span id="bannerSecs">20</span> s each time the idle screen appears (Preview replays it). Real birthdays come from BIRTHDAYS in config.py.</div>
+
+    <h2>Screensaver</h2>
+    <div class="row">
+      <label><input type="checkbox" id="ssOn"> Pictures on the idle screen</label>
+      <button id="ssNext">Next picture</button>
+    </div>
+    <div class="row">
+      <label>Weather for
+        <select id="ssWeather">
+          <option value="0">0 s</option><option value="10">10 s</option><option value="30">30 s</option>
+          <option value="60">1 min</option><option value="300">5 min</option>
+        </select></label>
+      <label>picture for
+        <select id="ssInterval">
+          <option value="10">10 s</option><option value="30">30 s</option>
+          <option value="60">1 min</option><option value="300">5 min</option>
+        </select></label>
+    </div>
+    <div class="row" id="ssFit"></div>
+    <div class="row" id="ssBar"></div>
+    <div class="row live-status" id="ssStatus"></div>
+
+    <h2>Refresh emulation</h2>
+    <div class="row">
+      <label>Full refresh after
+        <select id="fullEvery">
+          <option>5</option><option selected>10</option><option>20</option><option>60</option>
+        </select> partials</label>
+    </div>
+    <div class="row">
+      <label><input type="checkbox" id="realistic"> Real full-refresh timing (4 s)</label>
+    </div>
+    <div class="row">
+      <label><input type="checkbox" id="fastFlights"> Fast refresh (1.5 s) instead of full on the flights screen</label>
+    </div>
+    <div class="row">
+      <label><input type="checkbox" id="showBbox" checked> Outline partial-refresh area</label>
+    </div>
+    <div class="row">
+      <button id="forceFull">Force full refresh</button>
+      <button id="forceFast">Force fast refresh</button>
+    </div>
+
+    <h2>View</h2>
+    <div class="row" id="unitsRow"></div>
+    <div class="row">
+      <label><input type="checkbox" id="paper" checked> Paper tint</label>
+      <select id="zoom">
+        <option value="0.75">75%</option>
+        <option value="1" selected>100%</option>
+        <option value="1.25">125%</option>
+        <option value="1.5">150%</option>
+      </select>
+    </div>
+
+    <h2>Status</h2>
+    <div class="stat" id="stat"></div>
+
+    <h2 id="flightsTitle">Flights</h2>
+    <div class="flights" id="flights"></div>
+  </div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let state = null, shownVersion = 0, animating = false, nextTick = 0;
+
+async function api(path, body) {
+  const res = await fetch(path, body === undefined ? {} : {
+    method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)
+  });
+  return res.json();
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function loadImage(version) {
+  const img = new Image();
+  img.src = `/frame.png?v=${version}`;
+  await img.decode();
+  return img.src;
+}
+
+// Approximates the panel's full refresh: invert, black, white, new image.
+// The fast refresh is the same flash, shorter.
+async function fullRefresh(src, fast) {
+  const frame = $("frame"), flash = $("flash");
+  const step = ($("realistic").checked ? 1000 : 300) * (fast ? 0.375 : 1);
+  frame.classList.add("inverted");
+  await sleep(step);
+  flash.className = "flash black";
+  await sleep(step);
+  flash.className = "flash white";
+  await sleep(step);
+  frame.classList.remove("inverted");
+  frame.src = src;
+  flash.className = "flash";
+  await sleep(step / 2);
+}
+
+function showBbox(bbox) {
+  const el = $("bbox");
+  if (!bbox || !$("showBbox").checked) return;
+  const z = parseFloat($("zoom").value);
+  const [x0, y0, x1, y1] = bbox;
+  Object.assign(el.style, {
+    left: `${x0 * z - 2}px`, top: `${y0 * z - 2}px`,
+    width: `${(x1 - x0) * z + 4}px`, height: `${(y1 - y0) * z + 4}px`,
+  });
+  el.classList.add("show");
+  setTimeout(() => el.classList.remove("show"), 700);
+}
+
+async function apply(s) {
+  state = s;
+  renderPanel();
+  if (animating || s.version === shownVersion) return;
+  animating = true;
+  try {
+    const version = s.version;
+    const src = await loadImage(version);
+    if ((s.refresh === "full" || s.refresh === "fast") && shownVersion !== 0) {
+      await fullRefresh(src, s.refresh === "fast");
+    } else {
+      $("frame").src = src;
+      showBbox(s.bbox);
+    }
+    shownVersion = version;
+  } finally {
+    animating = false;
+  }
+}
+
+function buttons(container, items, current, onClick) {
+  container.innerHTML = "";
+  for (const [value, label] of items) {
+    const b = document.createElement("button");
+    b.textContent = label;
+    if (value === current) b.className = "on";
+    b.onclick = () => onClick(value);
+    container.appendChild(b);
+  }
+}
+
+function renderPanel() {
+  const s = state;
+  buttons($("sources"), [["sim", "Simulated"], ["live", "Live FR24"], ["tar1090", "Live tar1090"]], s.source,
+    (source) => api("/api/config", {source}).then(apply));
+  buttons($("zones"), Object.entries(s.zones), s.zone,
+    (zone) => api("/api/config", {zone}).then(apply));
+  buttons($("maxAlts"), s.max_altitudes.map((a) => [a, `${a / 1000}k ft`]), s.max_altitude,
+    (max_altitude) => api("/api/config", {max_altitude}).then(apply));
+  buttons($("numberFonts"), Object.entries(s.number_fonts), s.number_font,
+    (number_font) => api("/api/config", {number_font}).then(apply));
+  buttons($("marks"), [["icon", "Square icons"], ["wordmark", "Wordmarks"]], s.marks,
+    (marks) => api("/api/config", {marks}).then(apply));
+  buttons($("unitsRow"), [["imperial", "mi / °F"], ["metric", "km / °C"]], s.units,
+    (units) => api("/api/config", {units}).then(apply));
+  const live = s.source === "live" || s.source === "tar1090";
+  $("liveOptions").classList.toggle("hidden", !live);
+  $("tar1090Row").classList.toggle("hidden", s.source !== "tar1090");
+  const urlBox = $("tar1090Url");
+  if (document.activeElement !== urlBox) urlBox.value = s.tar1090_url;
+  $("simOptions").classList.toggle("hidden", s.source !== "sim");
+  const ls = $("liveStatus");
+  $("bannerSecs").textContent = s.banner_seconds;
+  ls.classList.toggle("error", !!s.live_error);
+  ls.textContent = s.live_error ? `Last fetch failed: ${s.live_error}`
+    : s.live_busy ? (s.source === "tar1090" ? "Fetching from the receiver…"
+      : "Fetching from FlightRadar24… (≈1 s per flight for details)")
+    : `${s.live_fetches} live fetch${s.live_fetches === 1 ? "" : "es"}`;
+  buttons($("weatherSources"), [["sim", "Simulated"], ["live", `Live weather (${s.weather_provider})`]],
+    s.weather_source, (weather_source) => api("/api/config", {weather_source}).then(apply));
+  if (s.weather_source === "live") {
+    const r = document.createElement("button");
+    r.textContent = "Refresh";
+    r.disabled = s.weather_busy;
+    r.onclick = () => api("/api/config", {weather_refresh: true}).then(apply);
+    $("weatherSources").appendChild(r);
+  }
+  const ws = $("weatherStatus");
+  const liveWeather = s.weather_source === "live";
+  ws.classList.toggle("error", liveWeather && !!s.weather_error);
+  ws.textContent = !liveWeather ? "Simulated conditions; they change now and then on a data update."
+    : s.weather_busy ? "Fetching weather…"
+    : s.weather_error ? `Weather fetch failed: ${s.weather_error}` +
+        (s.weather_shown ? ` · showing the forecast from ${s.weather_fetched}` : " · no weather shown")
+    : s.weather_fetched ? `Fetched ${s.weather_fetched} (every 15 min)`
+    : "";
+
+  $("flightsTitle").textContent = live ? "Live flights (nearest first)" : "Simulated flights";
+
+  buttons($("counts"),
+    [[null, "Varying"], [0, "0"], [1, "1"], [2, "2"], [3, "3"], [4, "4"], [5, "5"]],
+    s.count, (count) => api("/api/config", {count: count === null ? "auto" : count}).then(apply));
+  buttons($("layouts"), s.layouts.map((l) => [l, l]), s.layout,
+    (layout) => api("/api/config", {layout}).then(apply));
+
+  const ss = s.screensaver;
+  $("ssOn").checked = ss.enabled;
+  for (const [id, value] of [["ssWeather", ss.weather], ["ssInterval", ss.interval]]) {
+    const sel = $(id);
+    if (![...sel.options].some((o) => +o.value === value)) sel.add(new Option(`${value} s`, value));
+    sel.value = String(value);
+  }
+  buttons($("ssFit"), [["cover", "Fill (crop)"], ["contain", "Whole picture"]], ss.fit,
+    (screensaver_fit) => api("/api/config", {screensaver_fit}).then(apply));
+  buttons($("ssBar"), [["bottom", "Bar at bottom"], ["top", "Bar at top"]], ss.bar,
+    (screensaver_bar) => api("/api/config", {screensaver_bar}).then(apply));
+  $("ssStatus").textContent = (ss.demo
+      ? `No pictures in SCREENSAVER_DIR: ${ss.pictures} generated demo pictures. `
+      : `${ss.pictures} picture${ss.pictures === 1 ? "" : "s"} in SCREENSAVER_DIR. `) +
+    (!ss.enabled ? "Off (SCREENSAVER_ENABLED)."
+      : !ss.phase ? "Waiting for the idle screen."
+      : ss.phase === "picture" ? `Showing “${ss.showing}”, weather in ${ss.remaining} s.`
+      : `Weather; next picture in ${ss.remaining} s.`) +
+    ` ${ss.shown} shown.`;
+
+  const fe = $("fullEvery");
+  if (![...fe.options].some((o) => o.value === String(s.full_every))) fe.add(new Option(s.full_every));
+  fe.value = String(s.full_every);
+  $("fastFlights").checked = s.fast_flights;
+  const tag = s.refresh ? `<span class="tag ${s.refresh}">${s.refresh}</span>` : "";
+  $("stat").innerHTML = `
+    <span>Screen</span><span>${s.mode}</span>
+    <span>Last push</span><span>${tag}</span>
+    <span>Partials since full</span><span>${s.partials_since_full} / ${s.full_every}</span>
+    <span>Pushes</span><span>${s.totals.full} full · ${s.totals.fast} fast · ${s.totals.partial} partial</span>
+    <span>Last data fetch</span><span>${s.last_checked ?? "—"}</span>
+    <span>Weather shown</span><span>${s.weather_shown ?? "none"}</span>`;
+  $("flights").textContent = s.flights.length
+    ? s.flights.map((f) =>
+        `${f.id.padEnd(8)} ${f.route.padEnd(10)} ${String(f.altitude).padStart(5)} ft ` +
+        `${f.vertical_speed > 300 ? "▲" : f.vertical_speed < -300 ? "▼" : " "} ${f.distance}\n` +
+        `         ${f.plane}`
+      ).join("\n")
+    : "(none — idle screen)";
+}
+
+$("bdayShow").onclick = () => api("/api/config", {birthday_preview: $("bday").value}).then(apply);
+$("bdayClear").onclick = () => { $("bday").value = ""; api("/api/config", {birthday_preview: ""}).then(apply); };
+$("tar1090Set").onclick = () => api("/api/config", {tar1090_url: $("tar1090Url").value}).then(apply);
+$("tar1090Url").onkeydown = (e) => { if (e.key === "Enter") $("tar1090Set").click(); };
+$("bday").onkeydown = (e) => { if (e.key === "Enter") $("bdayShow").click(); };
+$("tick").onclick = () => { nextTick = Date.now() + $("interval").value * 1000; api("/api/tick", {}).then(apply); };
+$("ssOn").onchange = (e) => api("/api/config", {screensaver: e.target.checked}).then(apply);
+$("ssNext").onclick = () => api("/api/config", {screensaver_next: true}).then(apply);
+$("ssWeather").onchange = (e) => api("/api/config", {screensaver_weather: +e.target.value}).then(apply);
+$("ssInterval").onchange = (e) => api("/api/config", {screensaver_interval: +e.target.value}).then(apply);
+$("fullEvery").onchange = (e) => api("/api/config", {full_every: +e.target.value}).then(apply);
+$("forceFull").onclick = () => api("/api/config", {force_full: true}).then(apply);
+$("forceFast").onclick = () => api("/api/config", {force_fast: true}).then(apply);
+$("fastFlights").onchange = (e) => api("/api/config", {fast_flights: e.target.checked}).then(apply);
+$("paper").onchange = (e) => $("screen").classList.toggle("paper", e.target.checked);
+$("zoom").onchange = (e) => $("screen").style.setProperty("--zoom", e.target.value);
+$("interval").onchange = () => { nextTick = Date.now() + $("interval").value * 1000; };
+
+// Poll once a second: the server only bumps the version when pixels change,
+// e.g. the clock ticking over to a new minute.
+setInterval(async () => {
+  if ($("auto").checked && Date.now() >= nextTick) {
+    nextTick = Date.now() + $("interval").value * 1000;
+    apply(await api("/api/tick", {}));
+  } else {
+    apply(await api("/api/state"));
+  }
+  $("countdown").textContent = $("auto").checked
+    ? `next in ${Math.max(0, Math.ceil((nextTick - Date.now()) / 1000))} s` : "";
+}, 1000);
+
+(async () => {
+  nextTick = Date.now() + $("interval").value * 1000;
+  apply(await api("/api/config", {tz_offset_minutes: -new Date().getTimezoneOffset()}));
+})();
+</script>
+</body>
+</html>

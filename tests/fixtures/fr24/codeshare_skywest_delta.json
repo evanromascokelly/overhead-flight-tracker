@@ -1,0 +1,148 @@
+{
+  "_note": "Recorded FR24 shape of a SkyWest-operated codeshare, anonymised and relabelled as Delta Connection: made-up registration, positions and times.",
+  "id": "3a000002",
+  "feed": [
+    "A00002",
+    47.5801,
+    -122.2902,
+    330,
+    7350,
+    280,
+    "",
+    "F-KSEA1",
+    "E75L",
+    "N900XB",
+    1797393901,
+    "SEA",
+    "YVR",
+    "DL3682",
+    0,
+    1856,
+    "SKW3682",
+    0,
+    "DAL"
+  ],
+  "details": {
+    "identification": {
+      "id": "3a000002",
+      "row": 1000000000,
+      "number": {
+        "default": "DL3682",
+        "alternative": "OO3682"
+      },
+      "callsign": "SKW3682"
+    },
+    "status": {
+      "live": true,
+      "text": "Estimated- 20:18",
+      "icon": null,
+      "estimated": null,
+      "ambiguous": false
+    },
+    "aircraft": {
+      "model": {
+        "code": "E75L",
+        "text": "Embraer E175LR"
+      },
+      "countryId": 236,
+      "registration": "N900XB",
+      "age": null,
+      "msn": null,
+      "images": null,
+      "hex": null
+    },
+    "airline": {
+      "name": "Delta Air Lines",
+      "short": "Delta",
+      "code": {
+        "iata": "DL",
+        "icao": "DAL"
+      },
+      "url": "delta-air-lines-dal"
+    },
+    "owner": {
+      "name": "SkyWest Airlines",
+      "code": {
+        "iata": "OO",
+        "icao": "SKW"
+      },
+      "url": "skywest-airlines-skw"
+    },
+    "airport": {
+      "origin": {
+        "name": "Seattle Tacoma International Airport",
+        "code": {
+          "iata": "SEA",
+          "icao": "KSEA"
+        },
+        "position": {
+          "latitude": 47.4482,
+          "longitude": -122.311203,
+          "altitude": 433,
+          "country": {
+            "id": 236,
+            "name": "United States",
+            "code": "US",
+            "codeLong": "USA"
+          },
+          "region": {
+            "city": "Seattle"
+          }
+        },
+        "timezone": {
+          "name": "America/Los_Angeles",
+          "offset": -28800,
+          "offsetHours": "-8:00",
+          "abbr": "PST",
+          "abbrName": "Pacific Standard Time",
+          "isDst": false
+        },
+        "visible": true,
+        "website": null,
+        "info": {
+          "terminal": null,
+          "baggage": null,
+          "gate": null
+        }
+      },
+      "destination": {
+        "name": "Vancouver International Airport",
+        "code": {
+          "iata": "YVR",
+          "icao": "CYVR"
+        },
+        "position": {
+          "latitude": 49.193878,
+          "longitude": -123.183998,
+          "altitude": 14,
+          "country": {
+            "id": 43,
+            "name": "Canada",
+            "code": "CA",
+            "codeLong": "CAN"
+          },
+          "region": {
+            "city": "Vancouver"
+          }
+        },
+        "timezone": {
+          "name": "America/Los_Angeles",
+          "offset": -28800,
+          "offsetHours": "-8:00",
+          "abbr": "PST",
+          "abbrName": "Pacific Standard Time",
+          "isDst": false
+        },
+        "visible": true,
+        "website": null,
+        "info": {
+          "terminal": null,
+          "baggage": null,
+          "gate": null
+        }
+      },
+      "real": null
+    },
+    "trail": []
+  }
+}

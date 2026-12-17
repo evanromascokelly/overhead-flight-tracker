@@ -1,0 +1,4 @@
+# Laptop: the runtime packages plus pytest (no hardware libraries).
+#   pip install -r requirements-dev.txt
+-r requirements.txt
+pytest>=8

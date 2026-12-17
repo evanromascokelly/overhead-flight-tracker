@@ -1,0 +1,35 @@
+# systemd unit for the e-ink flight tracker.
+#
+# deploy/install.sh installs it with your user name and checkout path filled
+# in. To install it by hand, replace "pi" and "/home/pi/overhead-flight-tracker"
+# below, then:
+#   sudo cp deploy/flight-tracker.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable flight-tracker   # starts at boot
+#   sudo systemctl start flight-tracker    # or start it now
+# Logs: journalctl -u flight-tracker -f
+
+[Unit]
+Description=E-ink overhead flight tracker
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=pi
+# The panel is driven over SPI and GPIO: no root or real-time priority needed.
+SupplementaryGroups=spi gpio
+WorkingDirectory=/home/pi/overhead-flight-tracker
+ExecStart=/home/pi/overhead-flight-tracker/venv/bin/python flight-tracker.py
+Environment=PYTHONUNBUFFERED=1
+# Output goes to the journal (journalctl -u flight-tracker).
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=flight-tracker
+# SIGTERM stops the loop cleanly; allow time for a refresh in progress (~4 s).
+TimeoutStopSec=30
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target

@@ -58,6 +58,7 @@ def in_zone(lat, lon, zone):
 MILES_PER_DEGREE_LAT = 69.09  # EARTH_RADIUS_KM / 1.609344 * pi / 180
 CORNER_KEYS = ("tl_y", "tl_x", "br_y", "br_x")
 DEFAULT_ZONE_MILES = 10
+ZONE_DECIMALS = 2  # a miles-form box's corners, ~1 km
 
 
 def zone_box(zone, home=None):
@@ -70,6 +71,9 @@ def zone_box(zone, home=None):
 
     In the miles forms, "center" defaults to home (LOCATION_HOME) and each
     size to DEFAULT_ZONE_MILES, so {} is a 10 x 10 mi box centred on home.
+    Its corners are rounded outward to 2 decimal places (~1 km), so the box
+    is up to about 0.7 mi bigger each way and its centre is only near home.
+    Four corners are used exactly as given.
     A bad ZONE_HOME raises ValueError naming what's wrong.
     """
     if not isinstance(zone, dict):
@@ -119,9 +123,20 @@ def zone_box(zone, home=None):
     if "top_left" not in zone:
         left = mid_lon - d_lon / 2
 
+    # Corners go to FlightRadar24. Rounded outward to 2 decimals (~1 km, as
+    # the weather request), so a box centred on home doesn't give home away
+    # to the metre, and the box only ever grows.
     return {
-        "tl_y": round(top, 5),
-        "tl_x": round(left, 5),
-        "br_y": round(top - d_lat, 5),
-        "br_x": round(left + d_lon, 5),
+        "tl_y": _round_out(top, up=True),
+        "tl_x": _round_out(left, up=False),
+        "br_y": _round_out(top - d_lat, up=False),
+        "br_x": _round_out(left + d_lon, up=True),
     }
+
+
+def _round_out(value, up):
+    """value to ZONE_DECIMALS places, rounding up or down (not to nearest)."""
+    scale = 10 ** ZONE_DECIMALS
+    # round() first, so 47.68 * 100 = 4768.000000000001 isn't pushed to 4769.
+    scaled = round(value * scale, 6)
+    return round((math.ceil(scaled) if up else math.floor(scaled)) / scale, ZONE_DECIMALS)

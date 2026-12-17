@@ -215,7 +215,9 @@ Flights come from FlightRadar24 through the unofficial
 [FlightRadarAPI](https://github.com/JeanExtreme002/FlightRadarAPI) package:
 every `FETCH_INTERVAL` (30) seconds, the flights inside `ZONE_HOME` between
 `MIN_ALTITUDE` and `MAX_ALTITUDE`, then each one's details (airline, route,
-aircraft). Only the `ZONE_HOME` box is sent, never `LOCATION_HOME`. No
+aircraft). Only the `ZONE_HOME` box is sent, never `LOCATION_HOME`; a box
+given in miles has its corners rounded outward to 2 decimal places (~1 km),
+so one centred on `LOCATION_HOME` doesn't give it away exactly. No
 account is needed. It's meant for personal use; mind FlightRadar24's terms.
 
 If FlightRadar24 can't be reached for `STALE_AFTER` (300) seconds the

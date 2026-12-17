@@ -15,7 +15,9 @@ The example location is downtown Seattle; replace it with your own.
 
 # The area searched for flights. Only this box is sent to FlightRadar24. A box
 # about 10 miles across is plenty: flights far beyond what you can see from
-# the window just crowd the screen. Give it one of three ways:
+# the window just crowd the screen. Give it one of three ways (with miles, the
+# corners are rounded outward to 2 decimal places, ~1 km, so the box doesn't
+# pinpoint your home):
 #
 #   - a size in miles, centred on LOCATION_HOME (below) unless you add
 #     "center": (lat, lon):
